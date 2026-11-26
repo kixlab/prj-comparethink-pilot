@@ -110,11 +110,15 @@ test("locale fixes task, model context and the exact saved instructions together
   assert.equal(instructions.task, korean.participant_instruction);
   assert.match(
     instructions.think_aloud,
-    /입력할 때, AI를 기다릴 때, 응답을 읽을 때/,
+    /마이크 버튼을 눌러 녹음을 시작하고, 다시 눌러 끝내세요.*따로 저장/,
   );
   assert.match(
     instructions.audio_notice,
     /음성과 전사문은 대화 AI에 전달하지 않습니다/,
+  );
+  assert.match(
+    instructions.audio_notice,
+    /녹음 버튼을 눌러 시작하고 다시 눌러 끝낼 때까지만 녹음/,
   );
   assert.equal(
     instructionsForTask(original).task,

@@ -39,12 +39,24 @@ npm run preview      # http://localhost:4173, API 미들웨어 포함
 
 1. 과제 선택 → 익명 참가자 ID 확인 → 마이크 테스트 녹음 → 재생하여 본인 목소리 확인.
 2. 선택한 과제의 안내와 think-aloud·수집 안내 확인. 연구 아이디어 과제는 선택한 키워드와 좋은 아이디어의 기준, TravelPlanner는 여행 요청과 제공된 여행 자료를 확인합니다.
-3. **과제 시작**을 누르면 새 마이크 스트림으로 녹음이 시작됩니다. 녹음 시작 이벤트를 확인한 뒤 과제 수행 화면을 엽니다.
-4. AI와 자유롭게 채팅합니다. 입력/대기/응답 읽기 내내 같은 MediaRecorder가 계속 녹음합니다. 강제 턴 수, 시간 제한, 특정 탐색을 유도하는 질문은 없습니다.
+3. **과제 시작**을 누르면 과제 수행 화면이 열립니다. **녹음은 꺼진 상태로 시작**하며 마이크를 열지 않습니다.
+4. 참가자가 상단 **Start recording / 녹음 시작**을 누르면 녹음하고, **Stop recording / 녹음 종료**를 누르면 끝내고 저장합니다. 한 번의 시작–종료가 하나의 녹음 segment입니다. 녹음 중에는 버튼 상태와 경과 시간을, 종료 후에는 "Recording N saved" 같은 저장 결과를 표시하며, 녹음이 AI 대화에 전송되지 않는다는 안내가 옆에 있습니다. 녹음 중에 입력·전송하거나 AI 응답이 시작·완료되어도 녹음은 끊기거나 나뉘지 않습니다. 채팅은 녹음 여부와 관계없이 사용할 수 있습니다. 강제 턴 수, 녹음 횟수, 시간 제한, 특정 탐색을 유도하는 질문은 없습니다.
 5. **최종 계획 작성**에서 계획을 직접 작성하고 **최종 계획 제출 및 종료**를 누릅니다. AI 응답은 자동 제출되지 않습니다. 제출 없이 끝내면 불완전 수집으로 남습니다.
 6. ZIP 다운로드 및 이벤트 시점의 녹음 재생. 같은 브라우저의 저장된 세션에서 다시 다운로드할 수 있습니다.
 
-마이크 테스트 음성은 세션에 저장하지 않습니다. 테스트 확인 여부 및 테스트 중 오류 메타데이터만 세션 시작 후 기록합니다. 마이크가 끊기면 새 메시지 전송을 멈추고 재연결을 제공합니다. 재연결은 새 녹음 segment를 추가하며 앞선 음성/이벤트를 덮어쓰지 않습니다. 다른 탭과의 동시 수집은 Web Locks 지원 브라우저에서 차단합니다.
+마이크 테스트 음성은 세션에 저장하지 않습니다. 테스트 확인 여부 및 테스트 중 오류 메타데이터만 세션 시작 후 기록합니다. 다른 탭과의 동시 수집은 Web Locks 지원 브라우저에서 차단합니다.
+
+### 참가자 제어 녹음 (`collection_policy.audio: "participant_segments"`)
+
+- 녹음이 꺼져 있는 동안에는 마이크 스트림이 없으므로 음성을 수집·저장·업로드하지 않습니다. 녹음을 끝내면 마이크 track을 닫습니다.
+- 각 segment(`session.audio_segments[]`)에는 기존 필드(`segment_id`, `start_call_t_ms`, `started_t_ms`, `ended_t_ms`, `mime_type`, `track_settings`, `stop_reason`)에 더해 `session_id`, `participant_id`, `number`(1부터), `start_reason: "participant"`, `start_requested_t_ms`(버튼 누른 시각), `stop_requested_t_ms`, `start_context`를 기록합니다. 모두 선택 필드라 이전 세션 형식과 호환됩니다.
+- `start_context`는 녹음 요청 시점에 앱이 실제로 가진 상태만 담습니다: 보낸 메시지 수, 마지막 메시지 ID·역할·상태, AI 요청 진행 여부와 request ID, 최종 답안 칸 열림 여부, 직전 이벤트 sequence. 녹음 중의 변화는 `events.jsonl` 타임라인에서 같은 시간축으로 추적합니다.
+- `stop_reason`: `participant_stop`, `session_end`(진행 중 녹음은 세션 종료 시 저장 후 종료), `page_exit`, `track_ended`, `recorder_error`, `unexpected`, 종료 확인 시간 초과 시 `<reason>_timeout`.
+- 오디오 청크 저장 방식은 그대로입니다. 약 1초마다 받은 청크를 `segment_id`와 index로 IndexedDB에 add-only 저장하므로, ZIP의 `audio/segment-NNN.*`, 리뷰 재생, 클라이언트·서버 전사가 segment별로 그대로 처리합니다.
+- 중복 방지: 시작 중(마이크 여는 중)·종료 중(저장 대기)에는 버튼을 비활성화하고, 엔진도 이 상태의 추가 입력을 무시하므로 빠른 연속 클릭이 녹음·저장을 중복시키지 않습니다.
+- "saved"는 해당 segment의 모든 청크가 IndexedDB에 저장된 것을 확인한 뒤에만 표시합니다. 저장이 실패하면 "아직 저장되지 않음"을 표시하고 기존 **Retry saving / 저장 재시도**와 현재 기록 내려받기로 복구합니다. 재시도가 성공해야 saved로 바뀝니다. 저장 실패 중에는 새 녹음을 시작하지 않습니다.
+- 마이크 권한 거부·장치 없음·장치 사용 중·녹음 중 마이크 끊김은 화면에 표시하고 `recording_error`(`error_kind` 포함)로 기록합니다. 다시 버튼을 눌러 새 segment로 녹음할 수 있습니다. 녹음 시도 실패와 예기치 않은 중단은 `issues`에 남아 `collection_status: incomplete`가 됩니다. 녹음을 한 번도 하지 않은 세션은 정상 수집으로 분류합니다.
+- 페이지 이탈: 진행 중 세션에서는 브라우저의 이탈 경고를 띄웁니다. 이탈하면 이미 전달된 청크(약 1초 단위)까지는 IndexedDB에 남고, 마지막 1초 이내 청크와 segment 종료 시각은 보장하지 않습니다. 이 경우 segment에 `ended_t_ms`가 없어 타임라인이 `uncertain`으로 표시하며, 관리 화면에서 미종료 세션으로 내보낼 수 있습니다.
 
 ## 과제 선택·출처·교체
 
@@ -162,7 +174,7 @@ OPENAI_REASONING_EFFORT=low
 
 과제 목록은 `GET /api/tasks`, 선택한 과제의 설정은 `GET /api/config?task_id=...`로 읽습니다. 생략 시 기본 과제를 반환하며 알 수 없는 ID는 404입니다. 서버는 첫 채팅 요청에서 세션 ID에 설정 ID를 연결하고, 이후 다른 과제·모델 설정을 사용하면 409로 거절합니다. 이 바인딩은 서버 실행 중 메모리에 유지되며, 클라이언트도 세션 생성 시 설정을 고정합니다.
 
-브라우저 → 서버 요청은 `session_id`, `request_id`, `config_id`, `messages[{role,content}]`만 허용합니다. 서버는 자체 task 데이터로 만든 지시문과 채팅 원문만 모델로 전달합니다. 음성 Blob, 초안 수정 이력, think-aloud, 이벤트, 최종 제출 초안은 전송하지 않습니다. API 키 역시 클라이언트 설정에 포함하지 않습니다. 실패하거나 중단된 AI의 **수신된 텍스트**는 채팅에 보존되며, 후속 요청의 채팅 이력에도 포함됩니다. 새로 보내는 메시지는 별도의 요청 ID를 갖습니다.
+브라우저 → 서버 요청은 `session_id`, `request_id`, `config_id`, `messages[{role,content}]`만 허용합니다. 서버는 자체 task 데이터로 만든 지시문과 채팅 원문만 모델로 전달합니다. 음성 Blob, 입력 초안과 수정 이력, think-aloud, 이벤트, 최종 제출 초안은 전송하지 않습니다. API 키 역시 클라이언트 설정에 포함하지 않습니다. 실패하거나 중단된 AI의 **수신된 텍스트**는 채팅에 보존되며, 후속 요청의 채팅 이력에도 포함됩니다. 새로 보내는 메시지는 별도의 요청 ID를 갖습니다.
 
 [공식 OpenAI 스트리밍 문서](https://developers.openai.com/api/docs/guides/streaming-responses)에 따라 Responses API SSE를 서버에서 읽고 텍스트 delta, 완료, 실패를 브라우저로 중계합니다. `store:false`를 명시합니다. 완료 이벤트 없는 연결 종료, HTTP 오류, 제한으로 인한 incomplete 응답, 명시적 응답 중단을 구분해서 기록하며, 이미 받은 텍스트는 삭제하지 않습니다. 서버 요청 시간 한도는 180초입니다.
 
@@ -235,7 +247,14 @@ STT_LANGUAGE=auto
 
 ## 수집 범위와 음성 시간 매핑
 
-**전송한 프롬프트, AI 응답, 명시적으로 제출한 최종 답안만 텍스트로 수집합니다.** 미전송 초안, 수정·삭제·붙여넣기 이력, 커서/선택 범위, 한글 조합 이벤트는 저장하지 않습니다. 입력창의 값은 현재 화면의 React state에만 유지합니다. 한글 IME 조합 중 Enter 전송 방지와 Shift+Enter 줄바꿈은 유지합니다. 새 세션의 `collection_policy.version: submitted-chat-v1`, `draft_capture: false`로 이 정책을 식별합니다. 이전 버전에서 이미 수집한 원본 이벤트는 삭제하거나 다시 쓰지 않으므로, 예전 세션을 내보내면 기존 초안 이력도 그대로 남습니다.
+**전송한 프롬프트, AI 응답, 제출한 최종 답안에 더해 입력 초안의 특정 순간만 수집합니다** (`collection_policy.version: draft-moments-v1`, `draft_capture: true`). 키 입력마다 또는 주기적으로 저장하지 않습니다. 사람의 생각이 프롬프트로 바뀌는 과정, 즉 응답을 읽고 판단하는 구간과 프롬프트를 쓰는 구간을 나누기 위해서입니다. 화면은 바뀌지 않고 참가자 안내문에 수집 사실을 적었습니다.
+
+- `draft_started`: 빈 입력창(메시지 또는 최종 답안)에 글자가 처음 들어온 시각과 그 내용. `ai_busy`가 true면 AI 응답을 기다리는 중에 쓰기 시작한 것입니다.
+- `draft_snapshot`: 두 경우에만 남기는 입력창 내용. `reason: before_deletion`은 5자 이상을 한 번에 지우거나 바꾸기 직전 내용이고, `reason: unsent_at_end`는 과제가 끝날 때 보내지 않은 메시지(제출 없이 끝낸 경우 최종 답안 포함)입니다.
+- `draft_pasted`: 붙여넣은 텍스트. 대화 속 메시지에서 찾으면 `source`(`ai_message` 또는 `own_message`)와 `source_message_id`를 붙이고, 못 찾으면 `unknown`입니다.
+- `final_panel_toggled`: 최종 답안 칸을 열거나 닫은 시각.
+
+초안은 연구 기록에만 저장하며 대화 AI와 전사 서비스에는 보내지 않습니다. 커서·선택 범위·한글 조합(IME) 이벤트는 저장하지 않습니다. 한글 IME 조합 중 Enter 전송 방지와 Shift+Enter 줄바꿈은 유지합니다. 이전 정책(`submitted-chat-v1`, `draft_capture: false`)으로 수집한 세션에는 초안 이벤트가 없습니다.
 
 모든 원본 이벤트에는 다음 필드가 있습니다.
 
@@ -260,7 +279,7 @@ STT_LANGUAGE=auto
 
 | 이벤트                                          | 관찰한 시점                                                                       |
 | ----------------------------------------------- | --------------------------------------------------------------------------------- |
-| `prompt_sent`                                   | 참가자가 전송을 확정한 시점. 입력을 시작한 시점이 아님                            |
+| `prompt_sent`                                   | 참가자가 전송을 확정한 시점. 입력을 시작한 시점은 `draft_started`                 |
 | `ai_request_started`                            | 클라이언트에서 요청 준비. 로컬 저장 완료를 기다리기 전                            |
 | `ai_request_dispatched`                         | 로컬 저장 확인 후 브라우저가 서버로 `fetch`를 호출하는 시점                       |
 | `ai_response_headers_received`                  | 서버의 HTTP 응답 헤더를 브라우저가 받은 시점. HTTP 상태도 기록                    |
@@ -271,7 +290,7 @@ STT_LANGUAGE=auto
 
 `ai_text_received`는 이후 스트리밍 조각도 각각 내용과 시각을 남깁니다. `messages.json`에는 요청 전송, HTTP 헤더 수신, 첫 텍스트 수신·표시, 프레임 관찰, 종료 시각을 함께 정리합니다. **모델이 입력을 실제로 받은 시각이나 내부적으로 생성을 시작한 시각은 관찰할 수 없습니다.** 첫 텍스트 수신을 생성 시작이라고 부르지 않습니다. 대기 구간에는 네트워크·서버 대기·모델 추론 등이 포함될 수 있고, 서버와 브라우저 시계가 동기화되었다고 가정하지 않습니다.
 
-음성은 입력·대기·응답 읽기 중에도 계속 녹음하며, 위 경계 때문에 파일을 자르지 않습니다.
+녹음은 참가자의 시작·종료 버튼으로만 나뉩니다. 녹음 중의 입력·대기·응답 읽기는 위 경계 때문에 파일을 자르지 않습니다. 녹음하지 않은 시간의 이벤트는 `outside_recording`으로 표시합니다.
 
 - MediaRecorder `start()` 직전 `start_call_t_ms`, `start` 이벤트의 `started_t_ms`, 중단 시각, 실제 MIME과 track 설정을 보존합니다. **음성 위치(초) ≈ `(event.t_ms - segment.started_t_ms) / 1000`**입니다. 하드웨어·브라우저 지연 때문에 샘플 수준 정렬이나 단어 타임스탬프가 아닙니다.
 - `start(1000)`으로 약 1초마다 원본 Blob을 저장합니다. 브라우저 사정으로 간격이 길어질 수 있습니다. `received_t_ms`는 Blob 전달 시각이며 음성 경계가 아닙니다. `recorder_timecode_ms`도 원형 보존합니다. echoCancellation/noiseSuppression/autoGainControl은 false로 요청하고 실제 설정도 기록합니다.
@@ -305,13 +324,14 @@ Session review의 각 Exchange 위에서 다음 구간을 선택해 들을 수 �
 
 ## 수집 이벤트
 
-| 종류          | 이벤트                                                                                                                                                                                                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 세션/과제     | `session_created`, `microphone_test_confirmed`, `task_started`, `task_ended`, `session_ended`                                                                                                                                                                                   |
-| 대화          | `prompt_sent`, `ai_request_started`, `ai_request_dispatched`, `ai_response_headers_received`, `ai_first_text_received`, `ai_provider_response`, `ai_text_received`, `ai_first_display`, `ai_paint_observed`, `ai_completed`, `ai_stop_requested`, `ai_interrupted`, `ai_failed` |
-| 음성          | `recording_started`, `audio_chunk_received`, `recording_stopped`, `recording_error`, `recording_muted`, `recording_unmuted`, `recording_restart_requested`                                                                                                                      |
-| 장애/관찰     | `storage_error`, `storage_recovered`, `network_offline`, `network_online`, `collection_gap_started`, `collection_gap_ended`, `collector_heartbeat`, `collector_suspension`, `collector_interrupted`, `visibility_changed`                                                       |
-| 제출/내보내기 | `final_submitted`, `export_requested`, `export_error`                                                                                                                                                                                                                           |
+| 종류          | 이벤트                                                                                                                                                                                                                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 세션/과제     | `session_created`, `microphone_test_confirmed`, `task_started`, `task_ended`, `session_ended`                                                                                                                                                                                           |
+| 대화          | `prompt_sent`, `ai_request_started`, `ai_request_dispatched`, `ai_response_headers_received`, `ai_first_text_received`, `ai_provider_response`, `ai_text_received`, `ai_first_display`, `ai_paint_observed`, `ai_completed`, `ai_stop_requested`, `ai_interrupted`, `ai_failed`         |
+| 음성          | `recording_start_requested`, `recording_started`, `audio_chunk_received`, `recording_stop_requested`, `recording_stopped`, `recording_segment_saved`, `recording_start_cancelled`, `recording_error`, `recording_muted`, `recording_unmuted` (이전 세션: `recording_restart_requested`) |
+| 장애/관찰     | `storage_error`, `storage_recovered`, `network_offline`, `network_online`, `collection_gap_started`, `collection_gap_ended`, `collector_heartbeat`, `collector_suspension`, `collector_interrupted`, `visibility_changed`                                                               |
+| 입력 초안     | `draft_started`, `draft_snapshot`, `draft_pasted`, `final_panel_toggled`                                                                                                                                                                                                                |
+| 제출/내보내기 | `final_submitted`, `export_requested`, `export_error`                                                                                                                                                                                                                                   |
 
 이벤트/텍스트 구간은 관찰 단위이며 move/node가 아닙니다. 추후 연구자가 시간 범위, event ID, message ID를 참조해서 여러 기준의 분절과 link를 별도로 정의할 수 있습니다.
 
@@ -321,7 +341,7 @@ IndexedDB `comparethink-pilot-v1`(DB version 2)에 `sessions`, `events`, `audio`
 
 저장 실패 시 실패한 쓰기와 이후 원자료를 현재 탭 메모리에 유지하고, 새 전송을 차단하며, 저장 재시도와 현재 기록 다운로드를 제공합니다. 재시도는 실패 지점부터 이어집니다. 탭이 살아 있는 동안 메모리 사본으로도 ZIP을 만들 수 있습니다. 저장 실패 상태에서 탭/브라우저를 닫으면 아직 디스크에 쓰지 못한 자료는 복구할 수 없습니다. UI의 저장 오류/대기 상태와 내보낸 `pending_writes`를 확인하세요.
 
-마이크 중단·mute, 저장 실패, 네트워크 offline 및 6초 넘는 이벤트 루프 정지 의심 구간은 `gaps`와 오류 이벤트로 남깁니다. 복구 후에도 그 사실은 지우지 않으며 `collection_status: incomplete`를 유지합니다. 2초 heartbeat는 브라우저 중단의 관찰 보조 자료이며 모든 OS 수준 손실을 감지하지는 못합니다. 녹음 byte가 없으면 정상 수집으로 분류하지 않습니다.
+마이크 중단·mute, 저장 실패, 네트워크 offline 및 6초 넘는 이벤트 루프 정지 의심 구간은 `gaps`와 오류 이벤트로 남깁니다. 복구 후에도 그 사실은 지우지 않으며 `collection_status: incomplete`를 유지합니다. 2초 heartbeat는 브라우저 중단의 관찰 보조 자료이며 모든 OS 수준 손실을 감지하지는 못합니다. 시작된 녹음 segment에 byte가 없으면 정상 수집으로 분류하지 않습니다.
 
 페이지 종료는 `pagehide`에서 best-effort로 기록합니다. 강제 종료는 최종 청크나 마지막 미완료 트랜잭션을 잃을 수 있습니다. 저장된 미종료 세션은 내보낼 때 interrupted/incomplete로 표시하고 종료 시각을 만들어내지 않습니다. 새 페이지에서 기존 세션을 같은 시계로 이어서 수집하지 않습니다. 새 수집은 항상 새 UUID입니다.
 

@@ -147,3 +147,22 @@ Blocksworld와 공식 TravelPlanner validation row 0을 시작 전 선택할 수
 - Chrome에서 참가자 화면의 sessions store 목록 읽기 0회, admin 진입 이후 목록/다운로드/리뷰와 진입 해제, 한국어 마이크 확인→안내→한글 조합 입력→응답→명시적 최종 제출→구간 재생→ZIP→관리자 재진입을 확인했습니다. 한국어 TravelPlanner의 표 머리글·항공편 원자료, 참가자/AI 과제 문맥 일치 및 언어 변경 거부도 검사했습니다.
 - 브라우저 시나리오 13개를 모두 검증했습니다. 기존 영어 화면/TravelPlanner 정상 제출 검사는 언어 선택지와 응답 완료 대기를 반영해 해당 2개를 재실행했습니다. `npm run build`, `npm run format:check`, `git diff --check`도 통과했습니다.
 - 화면 이미지는 `test-results/admin-desktop.png`, `setup-korean-mobile.png`, `guide-korean-desktop.png`, `review-korean-desktop.png`, `travelplanner-korean-desktop.png`입니다. 자동 마이크는 합성 MediaStream/실제 MediaRecorder이며 외부 모델·STT는 fixture로, 이 변경에서 실제 유료 API 호출은 하지 않았습니다.
+
+## 입력 초안 수집 (2026-11-23)
+
+- 목적: 사람의 생각이 프롬프트가 되는 과정을 남기기 위해, 응답을 읽고 판단하는 구간과 프롬프트를 쓰는 구간을 가를 기록을 추가했습니다. 화면은 바꾸지 않았습니다.
+- 새 세션은 `collection_policy`에 `draft-moments-v1`, `draft_capture: true`를 기록합니다. 키 입력마다 또는 주기적으로 저장하지 않고 아래 순간만 남깁니다. 앱 버전은 0.5.0입니다. 이전 세션과 이벤트는 바꾸지 않습니다.
+- 추가 이벤트: `draft_started`(빈 칸에 첫 입력, `ai_busy` 포함), `draft_snapshot`(`before_deletion`: 5자 이상 지우거나 바꾸기 직전 내용, `unsent_at_end`: 과제 종료 시 보내지 않은 글), `draft_pasted`(대화 메시지에서 찾은 출처), `final_panel_toggled`.
+- 참가자 수집 안내문(영어·한국어)에 입력 시작, 한 번에 지운 글, 붙여넣은 글, 보내지 않은 글도 저장된다는 문장을 넣었습니다.
+- `npm test` 41개 통과. 새 단위 검사에서 첫 입력, 한 글자 수정은 남기지 않음, 큰 삭제 전 내용 보존, 전송 후 새 초안 시작, 붙여넣기 출처, 종료 시 미전송 메시지 보존, 종료 후 기록 없음, 모델 요청에 초안이 없음을 확인했습니다.
+- `npx playwright test` 15개 통과. 초안이 내보내기에 남는지, 저장 실패 중 입력한 초안이 메모리와 비상 내보내기에 남고 복구 후 기록되는지, 탭을 닫은 세션에서도 초안이 남고 최종 답안은 비어 있는지, 모델 요청에는 초안이 없는지를 확인하도록 기존 검사를 바꿨습니다.
+
+## 참가자 제어 녹음 버튼 (2026-11-26)
+
+- 목적: 참가자가 원하는 때에 녹음을 시작·종료해, 한 번의 시작–종료를 독립된 think-aloud segment로 남깁니다. 과제 내용과 AI 프롬프트는 바꾸지 않았습니다.
+- 새 세션은 `collection_policy.audio: "participant_segments"`. 과제 시작 시 녹음은 꺼져 있고 마이크를 열지 않습니다. 기존 segment/chunk 저장 구조를 그대로 쓰며 segment에 선택 필드(`session_id`, `participant_id`, `number`, `start_reason`, `start_requested_t_ms`, `stop_requested_t_ms`, `start_context`)만 추가했습니다. IndexedDB 버전과 store, 서버 동기화 형식은 바꾸지 않았습니다.
+- 채팅 전송은 더 이상 녹음 상태에 의존하지 않습니다. 녹음 중 마이크가 끊기면 이전의 "마이크 다시 연결" 대신 녹음 버튼으로 새 segment를 시작합니다.
+- 참가자 수집 안내문과 think-aloud 안내문(영어·한국어)을 버튼 방식에 맞게 고쳤습니다.
+- `npm test` 43개 통과. 단위 검사: 기본 꺼짐(마이크 열기 0회·청크 0개), 더블 클릭 시 마이크 1회·segment 1개, 전송·AI 응답 중 같은 segment 유지, 종료 중 재클릭 무시, 꺼진 동안 청크 증가 없음과 track 종료, 두 번째 segment의 시작 문맥, 세션 종료 시 진행 중 녹음 `session_end` 저장, ZIP manifest와 타임라인의 segment 분리, 권한 거부·장치 없음·track 종료 표시, 저장 실패 시 "saved" 미표시와 재시도 후 saved, 마이크 여는 중 세션 종료 시 녹음·열린 마이크 없음.
+- `npx playwright test` 16개 통과(Chrome, 합성 MediaStream + 실제 MediaRecorder). 새 검사는 권한 거부 표시, 더블 클릭, 경과 시간, 녹음 중 채팅, 종료 후 "Recording 1 saved", track 종료, 꺼진 동안 저장 청크 증가 없음, 세션 종료로 두 번째 segment 저장, ZIP의 segment별 파일·청크 순서·문맥, 리뷰의 segment 선택 재생, segment별 STT 요청 2건을 확인합니다. 기존 검사는 과제 시작 후 녹음 버튼을 누르도록 바꿨습니다.
+- 미검증(실제 장치): 실제 마이크와 브라우저 권한 팝업, 블루투스 장치 분리, Safari/Firefox, 실제 탭 닫기·브라우저 종료 시 마지막 청크 보존 범위는 자동 검사하지 않았습니다.

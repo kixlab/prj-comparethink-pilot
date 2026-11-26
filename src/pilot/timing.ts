@@ -6,7 +6,8 @@ export const boundaryDefinitions: Record<
 > = {
   task_started: {
     label: "Task started",
-    definition: "Task start observed by the client after the recorder starts.",
+    definition:
+      "Task start observed by the client. Recording is off at task start and runs only between the participant's start and stop presses (older sessions: after the recorder starts).",
   },
   prompt_sent: {
     label: "Prompt sent",

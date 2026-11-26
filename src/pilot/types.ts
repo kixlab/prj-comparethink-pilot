@@ -62,7 +62,47 @@ export interface AudioSegment {
   ended_t_ms?: number;
   mime_type: string;
   track_settings: MediaTrackSettings;
+  /** participant_stop, session_end, page_exit, track_ended, recorder_error, unexpected (older sessions: microphone_reconnect). */
   stop_reason?: string;
+  // Fields below are set by participant-controlled recording (audio: "participant_segments").
+  session_id?: string;
+  participant_id?: string;
+  /** 1-based order of this recording within the session. */
+  number?: number;
+  /** "participant": the participant pressed the record button. */
+  start_reason?: string;
+  /** Time of the button press, before the microphone was opened. */
+  start_requested_t_ms?: number;
+  /** Time of the stop button press (or session end); ended_t_ms is the recorder's stop event. */
+  stop_requested_t_ms?: number;
+  /** Session state observed when recording was requested. Later changes are in events.jsonl. */
+  start_context?: RecordingContext;
+}
+export interface RecordingContext {
+  /** Number of chat messages the participant had sent. */
+  prompts_sent: number;
+  last_message_id: string | null;
+  last_message_role: "user" | "assistant" | null;
+  last_message_status: MessageStatus | null;
+  /** An AI request was in progress. */
+  ai_busy: boolean;
+  ai_request_id: string | null;
+  /** Final answer area open (it starts closed; toggles are logged as final_panel_toggled). */
+  final_panel_open: boolean;
+  /** Last event sequence before the request; the timeline continues from here. */
+  last_event_sequence: number;
+}
+export type MicrophoneErrorKind =
+  "permission_denied" | "no_device" | "device_busy" | "device_error";
+export function microphoneErrorKind(error: unknown): MicrophoneErrorKind {
+  const name = (error as { name?: unknown } | null)?.name;
+  if (name === "NotAllowedError" || name === "SecurityError")
+    return "permission_denied";
+  if (name === "NotFoundError" || name === "OverconstrainedError")
+    return "no_device";
+  if (name === "NotReadableError" || name === "AbortError")
+    return "device_busy";
+  return "device_error";
 }
 export interface AudioChunk {
   chunk_id: string;
@@ -89,9 +129,11 @@ export interface Session {
   config: Configuration;
   instructions: { task: string; think_aloud: string; audio_notice: string };
   collection_policy?: {
-    version: "submitted-chat-v1";
-    draft_capture: false;
-    audio: "continuous";
+    /** submitted-chat-v1: sent text only. draft-moments-v1: adds draft start, text before larger deletions, pastes and unsent text at the end. */
+    version: "submitted-chat-v1" | "draft-moments-v1";
+    draft_capture: boolean;
+    /** continuous: one recording from task start. participant_segments: recorded only between the participant's start and stop presses. */
+    audio: "continuous" | "participant_segments";
     timing: "client-observed";
   };
   clock: {
@@ -119,6 +161,7 @@ export interface Session {
     audio_constraints: MediaStreamConstraints;
   };
 }
+export type DraftField = "prompt" | "final_answer";
 export interface Snapshot {
   session: Session;
   events: RawEvent[];
@@ -132,9 +175,9 @@ export interface Snapshot {
 export const instructions = {
   task: "Read the action rules, initial state, and goal. You may chat with the AI freely while working on the action sequence. Submit your final plan yourself when you are finished.",
   think_aloud:
-    "While working on the task, say what you are thinking as naturally as possible. Keep speaking while typing, waiting for the AI, and reading its responses. There is no required number of messages or speaking order.",
+    "Press the microphone button whenever you want to think aloud, and press it again to stop. Each recording is saved separately. While recording, say what you are thinking as naturally as possible; you can keep typing, waiting for the AI, and reading its responses. There is no required number of messages, recordings, or speaking order.",
   audio_notice:
-    "Microphone audio, sent chat messages, AI responses, and your submitted final plan are collected from task start until the session ends. Unsent text and edit history are not collected. Research audio and transcripts are not sent to the chat AI. After the task, recordings can be transcribed using the configured local or external transcription service. The microphone test recording is not included in the session data.",
+    "Microphone audio is recorded only between your presses of the record and stop buttons. Sent chat messages, AI responses, and your submitted final plan are collected from task start until the session ends. When you start typing in the message or final answer box, text you delete in larger chunks, pasted text, and text left unsent at the end are also saved. Research audio and transcripts are not sent to the chat AI. After the task, recordings can be transcribed using the configured local or external transcription service. The microphone test recording is not included in the session data.",
 };
 export function instructionsForTask(task: Task) {
   const language = task.language === "ko" ? "ko" : "en";

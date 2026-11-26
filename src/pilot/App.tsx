@@ -13,6 +13,7 @@ import IdeaTaskPanel from "./IdeaTaskPanel";
 import MarkdownText from "./MarkdownText";
 import { SessionEngine } from "./engine";
 import SessionReview from "./SessionReview";
+import RecordingControl from "./RecordingControl";
 import { useI18n } from "./i18n";
 import { ACCESS_LINK_ERROR, apiFetch } from "./access";
 import {
@@ -263,7 +264,6 @@ export default function App() {
   const [prompt, setPrompt] = useState("");
   const [finalAnswer, setFinalAnswer] = useState("");
   const [showFinal, setShowFinal] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
   const [saved, setSaved] = useState<Session[]>([]);
   const [review, setReview] = useState<Snapshot | null>(null);
   const testRecorder = useRef<MediaRecorder | null>(null);
@@ -411,14 +411,6 @@ export default function App() {
     if (!testUrl) return;
     return () => URL.revokeObjectURL(testUrl);
   }, [testUrl]);
-  useEffect(() => {
-    if (!engine || phase !== "active") return;
-    const timer = setInterval(
-      () => setElapsed(engine.now() - (engine.session.task_started_t_ms ?? 0)),
-      250,
-    );
-    return () => clearInterval(timer);
-  }, [engine, phase]);
   const unsavedWrites = engine?.journal.pending.length ?? 0;
   useEffect(() => {
     if (phase !== "done" || !unsavedWrites) return;
@@ -645,7 +637,6 @@ export default function App() {
       engine.busy ||
       composing.current ||
       engine.journal.blocked ||
-      !engine.audioHealthy ||
       engine.ending
     )
       return;
@@ -910,7 +901,7 @@ export default function App() {
               disabled={working || !config.api_ready}
               onClick={() => void begin()}
             >
-              {working ? t("Preparing recording…") : t("Start task")}
+              {working ? t("Starting task…") : t("Start task")}
             </button>
             <button
               className="text-button"
@@ -925,15 +916,7 @@ export default function App() {
       {phase === "active" && engine && (
         <>
           <div className="session-bar">
-            <div>
-              <span
-                className={`record-dot ${engine.audioHealthy ? "live" : ""}`}
-              />
-              <strong>
-                {engine.audioHealthy ? t("Recording") : t("Recording stopped")}
-              </strong>
-              <span className="elapsed">{seconds(elapsed)}</span>
-            </div>
+            <RecordingControl engine={engine} />
             <span>
               {t("Participant: ")}
               {engine.session.participant_id}
@@ -960,22 +943,6 @@ export default function App() {
               </button>
               <button onClick={() => void exportSession(engine.snapshot, true)}>
                 {t("Download current record")}
-              </button>
-            </div>
-          )}
-          {!engine.audioHealthy && (
-            <div className="alert error">
-              {t(
-                "Recording stopped. The missing interval will remain in the study record.",
-              )}
-              <button
-                onClick={() =>
-                  void engine
-                    .restartRecording()
-                    .catch((e) => setError(errorText(e)))
-                }
-              >
-                {t("Reconnect microphone")}
               </button>
             </div>
           )}
@@ -1015,7 +982,13 @@ export default function App() {
                   value={prompt}
                   placeholder={t("Type a message…")}
                   disabled={engine.ending}
-                  onChange={(e) => setPrompt(e.currentTarget.value)}
+                  onChange={(e) => {
+                    setPrompt(e.currentTarget.value);
+                    engine.draft("prompt", e.currentTarget.value);
+                  }}
+                  onPaste={(e) =>
+                    engine.paste("prompt", e.clipboardData.getData("text"))
+                  }
                   onCompositionStart={() => {
                     composing.current = true;
                   }}
@@ -1051,7 +1024,6 @@ export default function App() {
                       className="primary compact"
                       disabled={
                         !prompt.trim() ||
-                        !engine.audioHealthy ||
                         engine.journal.blocked ||
                         engine.ending
                       }
@@ -1066,7 +1038,10 @@ export default function App() {
                 <span>{t(finalLabels.separate)}</span>
                 <button
                   className="secondary"
-                  onClick={() => setShowFinal(!showFinal)}
+                  onClick={() => {
+                    engine.finalPanel(!showFinal);
+                    setShowFinal(!showFinal);
+                  }}
                   disabled={engine.ending}
                 >
                   {showFinal ? t(finalLabels.close) : t(finalLabels.open)}
@@ -1080,7 +1055,16 @@ export default function App() {
                     aria-label={t(finalLabels.heading)}
                     rows={6}
                     value={finalAnswer}
-                    onChange={(e) => setFinalAnswer(e.currentTarget.value)}
+                    onChange={(e) => {
+                      setFinalAnswer(e.currentTarget.value);
+                      engine.draft("final_answer", e.currentTarget.value);
+                    }}
+                    onPaste={(e) =>
+                      engine.paste(
+                        "final_answer",
+                        e.clipboardData.getData("text"),
+                      )
+                    }
                     placeholder={t(finalLabels.placeholder)}
                   />
                   {wordLimit && (

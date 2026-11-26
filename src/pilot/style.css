@@ -405,6 +405,54 @@ audio {
   font-variant-numeric: tabular-nums;
   margin-left: 6px;
 }
+.recording-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.record-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+.record-button.live {
+  border-color: #b02020;
+  color: #8a1414;
+  background: #fdf0f0;
+}
+.record-button.live .record-dot {
+  animation: record-pulse 1.2s ease-in-out infinite;
+}
+@keyframes record-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-button.live .record-dot {
+    animation: none;
+  }
+}
+.recording-state {
+  display: inline-flex;
+  align-items: center;
+}
+.segment-status {
+  color: var(--muted);
+}
+.segment-status.failed,
+.segment-status.uncertain {
+  color: #8a1414;
+}
+.recording-note {
+  color: var(--muted);
+}
+.recording-control .alert {
+  flex-basis: 100%;
+  margin: 0;
+}
 .save-state {
   margin-left: auto;
   color: #555;

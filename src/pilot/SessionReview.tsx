@@ -678,7 +678,7 @@ export default function SessionReview({
         >
           <div className="review-panel-heading">
             <h3>{t("Microphone timeline")}</h3>
-            <span>{t("Continuous think-aloud recording")}</span>
+            <span>{t("Think-aloud recordings")}</span>
           </div>
           <div className="review-player">
             <div className="review-clock">

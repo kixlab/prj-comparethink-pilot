@@ -100,15 +100,15 @@ const ko: Record<string, string> = {
     "녹음을 재생했고 제 목소리가 들리는 것을 확인했습니다.",
   "Continue to instructions": "안내로 이동",
   "Check microphone again": "마이크 다시 확인",
-  "Preparing recording…": "녹음 준비 중…",
+  "Starting task…": "과제 시작 중…",
   "Start task": "과제 시작",
   "Task and chat": "과제와 대화",
   "Think-aloud instructions": "생각 말하기 안내",
   "Submit your final plan": "최종 계획 제출",
-  "While working on the task, say what you are thinking as naturally as possible. Keep speaking while typing, waiting for the AI, and reading its responses. There is no required number of messages or speaking order.":
-    "과제를 수행하면서 떠오르는 생각을 가능한 한 자연스럽게 말해 주세요. 입력할 때, AI를 기다릴 때, 응답을 읽을 때에도 생각을 말해 주세요. 정해진 메시지 수나 발화 순서는 없습니다.",
-  "Microphone audio, sent chat messages, AI responses, and your submitted final plan are collected from task start until the session ends. Unsent text and edit history are not collected. Research audio and transcripts are not sent to the chat AI. After the task, recordings can be transcribed using the configured local or external transcription service. The microphone test recording is not included in the session data.":
-    "과제 시작부터 세션 종료까지 마이크 음성, 전송한 메시지, AI 응답, 제출한 최종 계획을 수집합니다. 전송하지 않은 글과 수정 이력은 수집하지 않습니다. 연구용 음성과 전사문은 대화 AI에 전달하지 않습니다. 과제 종료 후 설정된 로컬 또는 외부 음성 인식 서비스로 녹음을 전사할 수 있습니다. 마이크 테스트 녹음은 세션 자료에 포함되지 않습니다.",
+  "Press the microphone button whenever you want to think aloud, and press it again to stop. Each recording is saved separately. While recording, say what you are thinking as naturally as possible; you can keep typing, waiting for the AI, and reading its responses. There is no required number of messages, recordings, or speaking order.":
+    "생각을 말하고 싶을 때 마이크 버튼을 눌러 녹음을 시작하고, 다시 눌러 끝내세요. 녹음은 한 번씩 따로 저장됩니다. 녹음하는 동안 떠오르는 생각을 가능한 한 자연스럽게 말해 주세요. 녹음 중에도 입력하거나 AI를 기다리거나 응답을 읽을 수 있습니다. 정해진 메시지 수, 녹음 횟수, 발화 순서는 없습니다.",
+  "Microphone audio is recorded only between your presses of the record and stop buttons. Sent chat messages, AI responses, and your submitted final plan are collected from task start until the session ends. When you start typing in the message or final answer box, text you delete in larger chunks, pasted text, and text left unsent at the end are also saved. Research audio and transcripts are not sent to the chat AI. After the task, recordings can be transcribed using the configured local or external transcription service. The microphone test recording is not included in the session data.":
+    "마이크 음성은 녹음 버튼을 눌러 시작하고 다시 눌러 끝낼 때까지만 녹음합니다. 과제 시작부터 세션 종료까지 전송한 메시지, AI 응답, 제출한 최종 계획을 수집합니다. 메시지 입력창과 최종 답안 칸에 입력을 시작한 시점, 한 번에 지운 글, 붙여넣은 글, 끝까지 보내지 않은 글도 저장합니다. 연구용 음성과 전사문은 대화 AI에 전달하지 않습니다. 과제 종료 후 설정된 로컬 또는 외부 음성 인식 서비스로 녹음을 전사할 수 있습니다. 마이크 테스트 녹음은 세션 자료에 포함되지 않습니다.",
   "The AI service is not configured. Please contact the researcher.":
     "AI 서비스가 설정되지 않았습니다. 연구자에게 문의해 주세요.",
   "Initial state": "초기 상태",
@@ -136,7 +136,34 @@ const ko: Record<string, string> = {
   "Waiting for a response": "응답 대기 중",
   "No text was received.": "수신한 내용이 없습니다.",
   Recording: "녹음 중",
-  "Recording stopped": "녹음 중단",
+  "Not recording": "녹음 꺼짐",
+  "Start recording": "녹음 시작",
+  "Stop recording": "녹음 종료",
+  "Starting microphone…": "마이크 여는 중…",
+  "Saving recording…": "녹음 저장 중…",
+  "Recording time": "녹음 시간",
+  "Recordings are not sent to the AI chat.":
+    "녹음은 AI 대화에 전송되지 않습니다.",
+  "Saving recording {number}…": "녹음 {number} 저장 중…",
+  "Recording {number} saved": "녹음 {number} 저장됨",
+  "Recording {number} is not saved yet. It is kept in this tab; retry saving.":
+    "녹음 {number}이(가) 아직 저장되지 않았습니다. 이 탭에 보존 중이니 저장을 재시도하세요.",
+  "Recording {number} saved, but its end could not be confirmed.":
+    "녹음 {number}을(를) 저장했지만 끝부분은 확인하지 못했습니다.",
+  "Microphone permission was denied. Allow microphone access for this site in the browser settings, then press Start recording again.":
+    "마이크 권한이 거부되었습니다. 브라우저 설정에서 이 사이트의 마이크 접근을 허용한 뒤 녹음 시작을 다시 누르세요.",
+  "No microphone was found. Connect a microphone, then press Start recording again.":
+    "마이크를 찾을 수 없습니다. 마이크를 연결한 뒤 녹음 시작을 다시 누르세요.",
+  "The microphone could not be opened. It may be in use by another app. Close that app, then press Start recording again.":
+    "마이크를 열 수 없습니다. 다른 앱이 사용 중일 수 있습니다. 해당 앱을 닫은 뒤 녹음 시작을 다시 누르세요.",
+  "Recording could not start. Press Start recording to try again.":
+    "녹음을 시작하지 못했습니다. 녹음 시작을 눌러 다시 시도하세요.",
+  "Recording stopped unexpectedly. Audio up to that point is kept. Press Start recording to record again.":
+    "녹음이 예기치 않게 중단되었습니다. 그때까지의 음성은 보존됩니다. 다시 녹음하려면 녹음 시작을 누르세요.",
+  "Recording is unavailable while local storage is failing. Retry saving first.":
+    "브라우저 저장에 실패한 동안에는 녹음할 수 없습니다. 먼저 저장을 재시도하세요.",
+  "The microphone is muted or disconnected. This part of the recording may have no audio.":
+    "마이크가 음소거되었거나 연결이 끊겼습니다. 이 부분의 녹음에는 소리가 없을 수 있습니다.",
   "Participant: ": "참가자: ",
   "Task: ": "과제: ",
   "Storage error · retained in memory": "저장 오류 · 메모리에 보존 중",
@@ -146,9 +173,6 @@ const ko: Record<string, string> = {
     "브라우저 저장 실패로 새 메시지를 보낼 수 없습니다. 이 탭을 유지하고 저장을 재시도하거나 현재 기록을 내려받으세요.",
   "Retry saving": "저장 재시도",
   "Download current record": "현재 기록 내려받기",
-  "Recording stopped. The missing interval will remain in the study record.":
-    "녹음이 중단되었습니다. 누락 구간은 연구 기록에 남습니다.",
-  "Reconnect microphone": "마이크 다시 연결",
   Chat: "대화",
   "Chat history": "대화 기록",
   "No messages yet.": "아직 메시지가 없습니다.",
@@ -232,7 +256,7 @@ const ko: Record<string, string> = {
   " · End time unknown": " · 종료 시각 미확인",
   "Recording and timeline": "녹음과 타임라인",
   "Microphone timeline": "마이크 타임라인",
-  "Continuous think-aloud recording": "연속 생각 말하기 녹음",
+  "Think-aloud recordings": "생각 말하기 녹음",
   "Session ": "세션 ",
   "Recording ": "녹음 ",
   "No recording at this time": "이 시각의 녹음 없음",

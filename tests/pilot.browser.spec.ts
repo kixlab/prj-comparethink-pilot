@@ -6,6 +6,7 @@ import { unzipSync, strFromU8 } from "fflate";
 async function start(
   page: Page,
   task: "travelplanner" | "blocksworld" | "liveidea" = "blocksworld",
+  { record = true } = {},
 ) {
   await page.goto(`/?task=${task}`);
   await page.getByRole("button", { name: "Start microphone test" }).click();
@@ -20,7 +21,15 @@ async function start(
     .getByLabel("I played the recording and could hear my voice.")
     .check();
   await page.getByRole("button", { name: "Continue to instructions" }).click();
+  const micOpens = await page.evaluate(() => (window as any).__micCalls);
   await page.getByRole("button", { name: "Start task", exact: true }).click();
+  // Recording is off at task start and the microphone is not opened.
+  await expect(page.getByText("Not recording", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__micCalls)).toBe(micOpens);
+  if (!record) return;
+  await page
+    .getByRole("button", { name: "Start recording", exact: true })
+    .click();
   await expect(page.getByText("Recording", { exact: true })).toBeVisible();
 }
 async function enterAdmin(page: Page) {
@@ -169,6 +178,11 @@ test("Korean selection translates the complete participant and review flow and f
     fullPage: true,
   });
   await page.getByRole("button", { name: "과제 시작", exact: true }).click();
+  await expect(page.getByText("녹음 꺼짐", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("녹음은 AI 대화에 전송되지 않습니다.", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "녹음 시작", exact: true }).click();
   await expect(page.getByText("녹음 중", { exact: true })).toBeVisible();
   const input = page.getByRole("textbox", {
     name: "AI에게 보낼 메시지",
@@ -423,7 +437,7 @@ async function submit(page: Page, answer = "참가자가 직접 확정한 행동
   ).toBeVisible();
 }
 
-test("continuous browser audio covers typing, AI wait and response; event seeks and complete export survive reload", async ({
+test("one recording covers typing, AI wait and response; event seeks and complete export survive reload", async ({
   page,
 }) => {
   const browserErrors: string[] = [];
@@ -478,10 +492,26 @@ test("continuous browser audio covers typing, AI wait and response; event seeks 
   expect(text(files, "final_answer.txt")).toBe(
     "참가자가 직접 확정한 행동 순서",
   );
-  expect(events.some((e: any) => /draft|composition/.test(e.type))).toBe(false);
-  expect(text(files, "events.jsonl")).not.toContain("첫 번째 초안");
+  // Drafts are kept for research (never sent to the model, checked below); IME events are not.
+  expect(events.some((e: any) => /composition/.test(e.type))).toBe(false);
+  expect(
+    events.find(
+      (e: any) => e.type === "draft_started" && e.payload.field === "prompt",
+    )?.payload.text,
+  ).toBe("첫 번째 초안");
+  expect(
+    events.some(
+      (e: any) =>
+        e.type === "draft_started" && e.payload.field === "final_answer",
+    ),
+  ).toBe(true);
+  expect(events.some((e: any) => e.type === "final_panel_toggled")).toBe(true);
   expect(text(files, "events.jsonl")).toContain("수정한 최종 프롬프트");
-  expect(meta.collection_policy.draft_capture).toBe(false);
+  expect(meta.collection_policy).toMatchObject({
+    version: "draft-moments-v1",
+    draft_capture: true,
+    audio: "participant_segments",
+  });
   expect(new Set(events.map((e: any) => e.event_id)).size).toBe(events.length);
   expect(
     events.every(
@@ -1017,11 +1047,16 @@ test("HTTP failure, partial stream failure and microphone interruption retain da
       track.dispatchEvent(new Event("ended"));
     }
   });
+  await expect(page.getByRole("alert")).toContainText(
+    "Recording stopped unexpectedly. Audio up to that point is kept.",
+  );
+  await expect(page.getByText("Not recording", { exact: true })).toBeVisible();
+  // Chat stays available while recording is off.
   await expect(
-    page.getByText("Recording stopped", { exact: true }),
-  ).toBeVisible();
+    page.getByRole("textbox", { name: "Message to AI" }),
+  ).toBeEnabled();
   await page.waitForTimeout(800);
-  await page.getByRole("button", { name: "Reconnect microphone" }).click();
+  await page.getByRole("button", { name: "Start recording" }).click();
   await expect(page.getByText("Recording", { exact: true })).toBeVisible();
   await page.waitForTimeout(1100);
   await submit(page, "오류 이후 직접 제출한 최종 계획");
@@ -1125,7 +1160,13 @@ test.beforeEach(async ({ page }) => {
       const original = navigator.mediaDevices.getUserMedia.bind(
         navigator.mediaDevices,
       );
+      (window as any).__micCalls = 0;
       navigator.mediaDevices.getUserMedia = async (constraints) => {
+        (window as any).__micCalls++;
+        if ((window as any).__micFailure) {
+          const [name, message] = (window as any).__micFailure;
+          throw new DOMException(message, name);
+        }
         if (native) {
           const stream = await original(constraints);
           (window as any).__testMicStream = stream;
@@ -1161,6 +1202,138 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+test("microphone button: off at task start, each start–stop is its own saved segment through chat, export, playback and transcription", async ({
+  page,
+}) => {
+  await page.request.post("/__test/stt-mode", { data: { mode: "success" } });
+  const sttSegments: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/stt/transcribe"))
+      sttSegments.push(new URL(r.url()).searchParams.get("segment_id") ?? "");
+  });
+  await start(page, "blocksworld", { record: false });
+  const button = page.getByRole("button", { name: "Start recording" });
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  await expect(
+    page.getByText("Recordings are not sent to the AI chat.", { exact: true }),
+  ).toBeVisible();
+  // Nothing is captured or stored while recording is off.
+  await page.waitForTimeout(1200);
+  expect((await database(page)).audio).toHaveLength(0);
+  const opensBefore = await page.evaluate(() => (window as any).__micCalls);
+  // A denied permission is shown and leaves recording off.
+  await page.evaluate(() => {
+    (window as any).__micFailure = ["NotAllowedError", "Permission denied"];
+  });
+  await button.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Microphone permission was denied.",
+  );
+  await expect(page.getByText("Not recording", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    (window as any).__micFailure = null;
+  });
+  // A double click starts exactly one recording.
+  await button.dblclick();
+  const stop = page.getByRole("button", { name: "Stop recording" });
+  await expect(stop).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Recording", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).__micCalls)).toBe(
+    opensBefore + 2,
+  );
+  await expect(page.getByLabel("Recording time")).toHaveText(/00:0[1-9]/, {
+    timeout: 3000,
+  });
+  // Sending and the AI response do not stop or split the recording.
+  const input = page.getByRole("textbox", { name: "Message to AI" });
+  await input.fill("Check the rules with me");
+  await input.press("Enter");
+  await expect(
+    page.getByText("I have checked the task rules and current state.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.waitForTimeout(400);
+  await expect(stop).toHaveAttribute("aria-pressed", "true");
+  let stored = await database(page);
+  expect(stored.sessions[0].audio_segments).toHaveLength(1);
+  await stop.click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Recording 1 saved" }),
+  ).toBeVisible();
+  await expect(page.getByText("Not recording", { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      (window as any).__testMicStream
+        .getTracks()
+        .every((t: MediaStreamTrack) => t.readyState === "ended"),
+    ),
+  ).toBe(true);
+  stored = await database(page);
+  const chunksAfterStop = stored.audio.length;
+  expect(chunksAfterStop).toBeGreaterThan(0);
+  await page.waitForTimeout(1200);
+  expect((await database(page)).audio).toHaveLength(chunksAfterStop);
+  // A second press is a separate recording; ending the session saves it.
+  await page.getByRole("button", { name: "Start recording" }).click();
+  await expect(page.getByText("Recording", { exact: true })).toBeVisible();
+  await page.waitForTimeout(1300);
+  await submit(page, "Final plan after two recordings");
+  const files = await download(page);
+  const meta = parsed(files, "session.json");
+  const manifest = parsed(files, "audio/manifest.json");
+  expect(meta.collection_policy.audio).toBe("participant_segments");
+  expect(meta.collection_status).toBe("incomplete"); // the denied attempt is recorded
+  expect(meta.issues).toEqual(["recording: Permission denied"]);
+  expect(manifest.segments.map((s: any) => s.stop_reason)).toEqual([
+    "participant_stop",
+    "session_end",
+  ]);
+  const [first, second] = manifest.segments;
+  expect(first.segment_id).not.toBe(second.segment_id);
+  expect(first.participant_id).toBe(meta.participant_id);
+  expect(second.session_id).toBe(meta.session_id);
+  expect(first.start_context.prompts_sent).toBe(0);
+  expect(second.start_context.prompts_sent).toBe(1);
+  for (const segment of manifest.segments) {
+    expect(files[segment.file].length).toBeGreaterThan(0);
+    expect(segment.chunks.map((c: any) => c.index)).toEqual(
+      segment.chunks.map((_: any, i: number) => i),
+    );
+  }
+  const events = text(files, "events.jsonl")
+    .trim()
+    .split("\n")
+    .map((l: string) => JSON.parse(l));
+  const prompt = events.find((e: any) => e.type === "prompt_sent");
+  const done = events.find((e: any) => e.type === "ai_completed");
+  expect(prompt.t_ms).toBeGreaterThan(first.started_t_ms);
+  expect(done.t_ms).toBeLessThan(first.ended_t_ms);
+  expect(
+    events.filter((e: any) => e.type === "recording_segment_saved"),
+  ).toHaveLength(2);
+  // Review plays each recording on its own and transcribes each one.
+  const selector = page.getByRole("combobox", { name: "Recording segment" });
+  await expect(selector.locator("option")).toHaveCount(2);
+  await selector.selectOption(second.segment_id);
+  await expect(page.locator(".review audio")).toHaveAttribute(
+    "data-segment-id",
+    second.segment_id,
+  );
+  const panel = page.getByRole("region", {
+    name: "Think-aloud transcript",
+    exact: true,
+  });
+  await panel
+    .getByRole("button", { name: "Generate transcript", exact: true })
+    .click();
+  await expect(panel.locator(".transcript-cue")).toHaveCount(4);
+  expect([...sttSegments].sort()).toEqual(
+    [first.segment_id, second.segment_id].sort(),
+  );
+});
+
 test("participant can interrupt streaming without losing received text or auto-submitting it", async ({
   page,
 }) => {
@@ -1188,9 +1361,20 @@ test("participant can interrupt streaming without losing received text or auto-s
     })
     .click();
   const files = await download(page);
+  // An unsubmitted final answer stays a draft: kept for research, never submitted.
   expect(text(files, "final_answer.txt")).toBe("");
-  expect(text(files, "events.jsonl")).not.toContain(
-    "UNSUBMITTED_FINAL_PRIVATE",
+  const abortedEvents = text(files, "events.jsonl")
+    .trim()
+    .split("\n")
+    .map((line: string) => JSON.parse(line));
+  expect(
+    abortedEvents.find(
+      (e: any) =>
+        e.type === "draft_started" && e.payload.field === "final_answer",
+    )?.payload.text,
+  ).toBe("UNSUBMITTED_FINAL_PRIVATE");
+  expect(abortedEvents.some((e: any) => e.type === "final_submitted")).toBe(
+    false,
   );
   expect(parsed(files, "session.json").collection_status).toBe("incomplete");
   expect(parsed(files, "messages.json")[1]).toMatchObject({
@@ -1227,7 +1411,8 @@ test("storage failure retains memory and earlier disk records; retry appends wit
     parsed(emergency, "session.json").export.pending_writes,
   ).toBeGreaterThan(0);
   expect(text(emergency, "events.jsonl")).toContain("storage_error");
-  expect(text(emergency, "events.jsonl")).not.toContain(
+  // The draft typed during the failure is held in memory and in the emergency export.
+  expect(text(emergency, "events.jsonl")).toContain(
     "저장 실패 중에도 보존할 초안",
   );
   await page.evaluate(() => (window as any).__restoreTransaction());
@@ -1247,9 +1432,8 @@ test("storage failure retains memory and earlier disk records; retry appends wit
   ).toEqual(before.events.map((e: any) => e.event_id));
   expect(events.some((e: any) => e.type === "storage_error")).toBe(true);
   expect(events.some((e: any) => e.type === "storage_recovered")).toBe(true);
-  expect(text(files, "events.jsonl")).not.toContain(
-    "저장 실패 중에도 보존할 초안",
-  );
+  // ...and is written once storage recovers.
+  expect(text(files, "events.jsonl")).toContain("저장 실패 중에도 보존할 초안");
 });
 
 test("closed tab recovery exports persisted unfinished capture as incomplete without inventing an answer", async ({
@@ -1276,11 +1460,16 @@ test("closed tab recovery exports persisted unfinished capture as incomplete wit
   const files = await download(page, "Download ZIP again");
   expect(parsed(files, "session.json").collection_status).toBe("incomplete");
   expect(text(files, "events.jsonl")).toContain("미종료 세션의 전송 프롬프트");
-  expect(text(files, "events.jsonl")).not.toMatch(
-    /미종료 세션의 초안|보내지 않은 내용/,
-  );
+  // Drafts saved before the tab closed are kept; no answer is invented from them.
+  expect(text(files, "events.jsonl")).toContain("미종료 세션의 초안");
+  expect(text(files, "events.jsonl")).toContain("보내지 않은 내용");
   expect(text(files, "final_answer.txt")).toBe("");
   expect(Object.keys(files).some((k) => /^audio\/segment/.test(k))).toBe(true);
+  // Chunks delivered (every second) before the tab closed are kept for the recording
+  // that was running. Writes during unload itself are best effort and not asserted.
+  const recovered = parsed(files, "audio/manifest.json").segments[0];
+  expect(recovered.chunks.length).toBeGreaterThan(0);
+  expect(recovered.number).toBe(1);
 });
 
 test("server rejects model changes and research audio fields; mobile layout has no horizontal overflow", async ({
