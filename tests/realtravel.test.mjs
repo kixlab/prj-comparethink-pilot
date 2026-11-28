@@ -104,7 +104,10 @@ test("a missing or altered local attraction file makes the task unavailable inst
       file: "tasks/local/none.json",
     },
   });
-  assert.match(missing.unavailable, /not on this server.*importRealTravel\.py/);
+  assert.match(
+    missing.unavailable,
+    /not on this server.*npm run data:realtravel/,
+  );
   assert.equal(missing.task.attraction_reviews, undefined);
   const altered = withLocalAttractions({
     ...committed,

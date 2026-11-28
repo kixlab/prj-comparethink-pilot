@@ -117,17 +117,13 @@ node scripts/importPlanbench.mjs /tmp/planbench.json 9bd247838ec314f048f6a37a147
 - 화면: 관광지 탭에서 이름·분류·설명 검색, 평점·Google 리뷰 수 정렬, 장소별 상세 정보와 리뷰 원문 펼치기. 리뷰는 한국어 화면에서도 번역하지 않습니다.
 - 계획 규칙: 직접 가는 여행처럼 계획, 정답 일정 없음, 고정 자료 사용, 관광지 리뷰는 2021년까지의 과거 의견, 총비용은 TravelPlanner 공식 평가(`get_total_cost()`)와 같은 방식(PTS의 비용 제약과도 같음: 교통·숙박·식사), 관광지 입장료·시내 이동은 제외.
 
-**라이선스와 데이터 생성**: PTS 저장소와 Google Local 데이터셋 페이지에는 재배포를 허락하는 라이선스가 없습니다(인용 요청만 있음, 2026-11-28 확인). 이 저장소는 공개 저장소이므로 관광지 자료와 리뷰는 **Git에 넣지 않습니다**. 커밋하는 [`tasks/travelplanner-realtravel-row-18.json`](tasks/travelplanner-realtravel-row-18.json)에는 TravelPlanner 자료(CC BY 4.0)와 로컬 파일의 SHA-256만 있습니다. 서버를 실행하는 곳마다 아래처럼 `tasks/local/realtravel-san-francisco.json`(git-ignored)을 만드세요. 파일이 없거나 해시가 다르면 이 과제만 "사용할 수 없음"으로 표시되고(`/api/config` 503, 생성 명령 안내) 다른 과제는 그대로 동작합니다. 자동 테스트도 이 파일이 필요합니다.
+**라이선스와 데이터 생성**: PTS 저장소와 Google Local 데이터셋 페이지에는 재배포를 허락하는 라이선스가 없습니다(인용 요청만 있음, 2026-11-28 확인). 이 저장소는 공개 저장소이므로 관광지 자료와 리뷰는 **Git에 넣지 않습니다**. 커밋하는 [`tasks/travelplanner-realtravel-row-18.json`](tasks/travelplanner-realtravel-row-18.json)에는 TravelPlanner 자료(CC BY 4.0)와 로컬 파일의 SHA-256만 있습니다. 서버를 실행하는 컴퓨터마다 앱 폴더에서 아래 명령을 한 번 실행해 `tasks/local/realtravel-san-francisco.json`(git-ignored)을 만드세요. 고정된 버전의 TravelPlanner·RealTravel 원본을 임시 폴더에 내려받아 관광지 파일만 만들고, 커밋된 과제의 SHA-256과 맞는지 확인합니다(Python 3, curl 필요). 파일이 없거나 해시가 다르면 이 과제만 "사용할 수 없음"으로 표시되고(`/api/config` 503) 다른 과제는 그대로 동작합니다. 자동 테스트도 이 파일이 필요합니다. 만든 뒤 서버를 다시 시작하세요.
 
 ```bash
-C=8736504ecfc31b7f8b7e40122873c337e83fff7c P=acaae87d6f32070c322191b5705bff87ce658d1b D=/tmp/pts
-curl -L "https://huggingface.co/datasets/osunlp/TravelPlanner/resolve/$C/validation.csv" -o /tmp/travelplanner-validation.csv
-curl -L "https://huggingface.co/datasets/osunlp/TravelPlanner/resolve/$C/validation_ref_info.jsonl" -o /tmp/travelplanner-validation-ref.jsonl
-for f in database/attractions/attractions.csv data_process/2-poi_data_process/meta-city-all-attraction-19976.jsonl data_process/2-poi_data_process/10_selected_reviews.json; do
-  mkdir -p "$D/$(dirname $f)" && curl -L "https://raw.githubusercontent.com/cliftclift/PTS/$P/$f" -o "$D/$f"
-done
-python3 scripts/importRealTravel.py /tmp/travelplanner-validation.csv /tmp/travelplanner-validation-ref.jsonl $C 18 $D $P 1800
+npm run data:realtravel
 ```
+
+과제 파일 자체를 다시 만들 때(예: 예산·행 변경)는 `scripts/importRealTravel.py`를 `--local-only` 없이 직접 실행합니다.
 
 논문에 쓸 때는 TravelPlanner, PTS(RealTravel), Google Local 데이터셋의 두 논문(UCTopic, ACL 2022; Personalized Showcases, SIGIR 2023)을 인용합니다. 자료를 공개해야 하면 데이터셋 문의처(Jiacheng Li)에 확인하세요.
 
