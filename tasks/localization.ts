@@ -114,6 +114,38 @@ export const koTaskText: Record<string, string> = {
     "숙박: 표시 가격은 1박 기준이며, 묵는 밤 수만큼 계산",
   "Attractions and travel within the city have no cost and are not counted.":
     "관광지와 시내 이동은 비용이 없으며 계산에 넣지 않습니다.",
+  "San Francisco trip planning task": "샌프란시스코 여행 계획 과제",
+  "Trip planning · plan your own 3-day trip with real attraction reviews.":
+    "여행 계획 · 실제 관광지 리뷰를 보며 나의 3일 여행을 계획하는 과제입니다.",
+  "Plan your own 3-day trip to San Francisco with the supplied travel data and real visitor reviews of attractions. You may chat with the AI while working on the task.":
+    "제공된 여행 자료와 관광지의 실제 방문자 리뷰를 보며 나의 샌프란시스코 3일 여행을 계획하세요. 과제를 수행하는 동안 AI와 대화할 수 있습니다.",
+  "Imagine you are taking this trip yourself. Read the travel request, then browse the travel options and the attractions' visitor reviews. Choose places that suit your own interests and travel style. You may chat with the AI freely while preparing a day-by-day itinerary. Submit your final itinerary yourself when you are finished.":
+    "이 여행을 직접 간다고 생각해 주세요. 여행 요청을 읽고, 여행 선택지와 관광지 방문자 리뷰를 살펴보세요. 내 관심사와 여행 스타일에 맞는 곳을 고르세요. 날짜별 일정을 작성하는 동안 AI와 자유롭게 대화할 수 있습니다. 완료하면 최종 일정을 직접 제출하세요.",
+  "Flights, accommodations, and restaurants are fixed TravelPlanner benchmark data. Attractions are real places with visitor reviews from Google Maps, via RealTravel. You and the AI have the same data; the AI looks up an attraction's reviews when it needs them.":
+    "항공편, 숙소, 음식점은 TravelPlanner 벤치마크의 고정된 자료입니다. 관광지는 RealTravel을 통해 제공되는 Google 지도 방문자 리뷰가 있는 실제 장소입니다. 참가자와 AI는 같은 자료를 가지며, AI는 필요할 때 관광지 리뷰를 찾아봅니다. 고유명사와 자료의 값, 리뷰는 원문 그대로 표시합니다.",
+  "Plan the trip as if you were taking it yourself: choose what suits your own interests and travel style. There is no single correct itinerary.":
+    "직접 가는 여행처럼 계획하세요. 내 관심사와 여행 스타일에 맞는 것을 고르면 됩니다. 정답 일정은 없습니다.",
+  "Use the supplied travel data. Flights, accommodations, and restaurants are fixed benchmark data; treat them as complete and correct for this trip. You do not need to check real-world availability, current prices, or websites.":
+    "제공된 여행 자료를 사용하세요. 항공편, 숙소, 음식점은 벤치마크의 고정된 자료이므로 이 여행에 대한 완전하고 정확한 정보로 취급하세요. 실제 예약 가능 여부, 현재 가격, 웹사이트는 확인하지 않아도 됩니다.",
+  "Attractions are real places in San Francisco. Their details and visitor reviews come from Google Maps (collected up to 2021); reviews are past visitors' opinions, not current information.":
+    "관광지는 샌프란시스코의 실제 장소입니다. 장소 정보와 방문자 리뷰는 Google 지도에서 2021년까지 수집한 것으로, 리뷰는 과거 방문자의 의견이지 현재 정보가 아닙니다.",
+  "Attraction admission and travel within the city are not counted in the budget.":
+    "관광지 입장료와 시내 이동은 예산에 넣지 않습니다.",
+  "Could you assist in creating a travel plan for one person departing from Seattle and visiting San Francisco for 3 days, from March 21st to March 23rd, 2022? The new budget is $1,800.":
+    "2022년 3월 21일부터 23일까지 3일간, 1명이 Seattle에서 출발해 San Francisco를 방문하는 여행 일정을 작성해 주시겠어요? 새 예산은 1,800달러입니다.",
+  "Attractions in San Francisco": "San Francisco 관광지",
+  "Restaurants in San Francisco": "San Francisco 음식점",
+  "Accommodations in San Francisco": "San Francisco 숙박 시설",
+  "Flight from Seattle to San Francisco on 2022-03-21":
+    "2022-03-21 Seattle → San Francisco 항공편",
+  "Flight from San Francisco to Seattle on 2022-03-23":
+    "2022-03-23 San Francisco → Seattle 항공편",
+  "Self-driving from Seattle to San Francisco":
+    "Seattle → San Francisco 자가운전",
+  "Self-driving from San Francisco to Seattle":
+    "San Francisco → Seattle 자가운전",
+  "Taxi from Seattle to San Francisco": "Seattle → San Francisco 택시",
+  "Taxi from San Francisco to Seattle": "San Francisco → Seattle 택시",
   "Research idea task": "연구 아이디어 과제",
   "LiveIdeaBench · write one research idea from a keyword.":
     "LiveIdeaBench · 키워드 하나로 연구 아이디어를 작성하는 과제입니다.",

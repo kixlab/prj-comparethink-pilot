@@ -259,6 +259,10 @@ export class SessionEngine {
       source_message_id: source?.message_id ?? null,
     });
   }
+  /** The participant opened part of the task data: a data tab, or an attraction's reviews. */
+  taskDataViewed(payload: Record<string, unknown>) {
+    if (this.collecting) this.log("task_data_viewed", payload);
+  }
   /** The final answer area was opened or closed. */
   finalPanel(open: boolean) {
     if (this.collecting) this.log("final_panel_toggled", { open });
@@ -744,11 +748,30 @@ export class SessionEngine {
             definition:
               "Client receives the provider's report of a web search step (started or done); provider-side timing is not observed.",
           });
+        if (event.type === "tool_call")
+          this.log("ai_tool_call", {
+            ...ids,
+            phase: event.phase,
+            call_id: event.call_id,
+            name: event.name,
+            ...(event.phase === "done"
+              ? {
+                  arguments: event.arguments,
+                  result: event.result ?? null,
+                  error: event.error ?? null,
+                }
+              : {}),
+            definition:
+              "The model called a task tool; the app server ran it on the task's own data and returned the result to the model.",
+          });
         if (event.type === "completed") {
           this.log("ai_completed", {
             ...ids,
             response_id: event.response_id,
             usage: event.usage,
+            ...(event.tool_round_usage
+              ? { tool_round_usage: event.tool_round_usage }
+              : {}),
           });
           finished = true;
           break;

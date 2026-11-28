@@ -19,6 +19,24 @@ export interface Message {
   status: MessageStatus;
   /** Web searches the model ran while producing this response, in call order. */
   web_searches?: WebSearch[];
+  /** Task tool calls (attraction review lookups) made while producing this response. */
+  tool_calls?: ToolCall[];
+}
+export interface ToolCall {
+  call_id: string;
+  name: string | null;
+  /** Arguments as the model sent them (JSON text). */
+  arguments?: string;
+  /** Summary of what the server returned (IDs, names, review counts); the full output is task data. */
+  result?: {
+    attraction_ids: string[];
+    found: { attraction_id: string; name: string; reviews: number }[];
+    unknown_ids: string[];
+    review_count: number;
+  } | null;
+  error?: string | null;
+  started_t_ms?: number;
+  done_t_ms?: number;
 }
 export interface WebSearch {
   call_id: string;

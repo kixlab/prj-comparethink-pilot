@@ -465,6 +465,33 @@ const ko: Record<string, string> = {
   "Loading waveform…": "파형 불러오는 중…",
   Gap: "누락",
   Uncertain: "불확실",
+  "Reviews read by the AI": "AI가 읽은 리뷰",
+  "Looking up attraction reviews…": "관광지 리뷰를 찾는 중…",
+  "Review lookup found nothing": "리뷰를 찾지 못함",
+  "Read reviews: {places}": "리뷰 확인: {places}",
+  "Attractions and visitor reviews: RealTravel (Personal Travel Solver, ACL 2025), from the Google Local dataset. Reviews are shown as written and are not translated.":
+    "관광지와 방문자 리뷰: RealTravel(Personal Travel Solver, ACL 2025), 원자료는 Google Local 데이터셋입니다. 리뷰는 원문 그대로 보여주며 번역하지 않습니다.",
+  Category: "분류",
+  Rating: "평점",
+  "Google reviews": "Google 리뷰 수",
+  Reviews: "리뷰",
+  "Reviews ({count})": "리뷰 ({count})",
+  "Reviews of {name} ({count})": "{name} 리뷰 ({count})",
+  "Hide reviews": "리뷰 닫기",
+  Description: "설명",
+  Hours: "운영 시간",
+  Features: "특징",
+  "Visitor reviews of {name}": "{name} 방문자 리뷰",
+  "{n} out of 5 stars": "별 5개 중 {n}개",
+  "Real places with visitor reviews from Google Maps (up to 2021). Reviews are shown as written and are not translated.":
+    "Google 지도의 방문자 리뷰가 있는 실제 장소입니다(2021년까지). 리뷰는 원문 그대로 보여주며 번역하지 않습니다.",
+  "Search attractions": "관광지 검색",
+  "Search by name, category or description": "이름, 분류, 설명으로 검색",
+  "{shown} of {total} attractions": "관광지 {total}곳 중 {shown}곳",
+  "No attractions match.": "일치하는 관광지가 없습니다.",
+  ID: "ID",
+  "Reviews supplied": "제공된 리뷰 수",
+  "Source ID": "원본 ID",
 };
 
 export function translate(

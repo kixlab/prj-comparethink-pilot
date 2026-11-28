@@ -1,5 +1,5 @@
 import { zip, strToU8 } from "fflate";
-import type { Message, Snapshot } from "./types";
+import type { Message, Snapshot, ToolCall } from "./types";
 import { audioTimeline, boundaryDefinitions, segmentAudioFile } from "./timing";
 import { displayTranscriptions } from "./transcriptionTypes";
 import { reviewWindowManifest } from "./reviewWindows";
@@ -49,6 +49,22 @@ export function messagesFromEvents(events: Snapshot["events"]): Message[] {
         (p.action as Record<string, unknown> | null) ?? search.action;
       if (p.phase === "started") search.started_t_ms = event.t_ms;
       else search.done_t_ms = event.t_ms;
+    }
+    if (event.type === "ai_tool_call") {
+      const callId = String(p.call_id ?? `tool-${event.sequence}`);
+      m.tool_calls ??= [];
+      let call = m.tool_calls.find((c) => c.call_id === callId);
+      if (!call) {
+        call = { call_id: callId, name: (p.name as string | null) ?? null };
+        m.tool_calls.push(call);
+      }
+      if (p.phase === "started") call.started_t_ms = event.t_ms;
+      else {
+        call.done_t_ms = event.t_ms;
+        call.arguments = p.arguments as string | undefined;
+        call.result = (p.result as ToolCall["result"]) ?? null;
+        call.error = (p.error as string | null) ?? null;
+      }
     }
     if (["ai_completed", "ai_interrupted", "ai_failed"].includes(event.type)) {
       m.status = event.type.slice(3) as Message["status"];

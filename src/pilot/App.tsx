@@ -45,10 +45,17 @@ const seconds = (ms: number) =>
     .padStart(2, "0")}:${Math.floor((ms / 1000) % 60)
     .toString()
     .padStart(2, "0")}`;
-function TaskPanel({ config }: { config: Configuration }) {
+function TaskPanel({
+  config,
+  onView,
+}: {
+  config: Configuration;
+  onView?: (view: Record<string, unknown>) => void;
+}) {
   const { t } = useI18n();
   const task = config.task;
-  if (task.kind === "travelplanner") return <TravelTaskPanel task={task} />;
+  if (task.kind === "travelplanner")
+    return <TravelTaskPanel task={task} onView={onView} />;
   if (task.kind === "liveidea") return <IdeaTaskPanel task={task} />;
   return (
     <aside className="task-panel">
@@ -165,6 +172,23 @@ function ChatMessage({
           ))}
         </ul>
       ) : null}
+      {message.tool_calls?.length ? (
+        <ul className="web-searches" aria-label={t("Reviews read by the AI")}>
+          {message.tool_calls.map((call) => (
+            <li key={call.call_id}>
+              {call.done_t_ms === undefined
+                ? t("Looking up attraction reviews…")
+                : call.error || !call.result?.found.length
+                  ? t("Review lookup found nothing")
+                  : t("Read reviews: {places}", {
+                      places: call.result.found
+                        .map((f) => `${f.name} (${f.reviews})`)
+                        .join(", "),
+                    })}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <div
         className={`message-text${message.role === "assistant" && message.content ? " rendered" : ""}`}
       >
@@ -274,12 +298,18 @@ export default function App() {
   const selectedOption = catalog?.tasks.find(
     (task) => task.task_id === selectedTaskId,
   );
-  // One menu entry per task kind; a hidden kind is listed only while a task link has selected it.
-  const taskKinds = (catalog?.tasks ?? []).filter(
-    (task, i, all) =>
-      (!task.hidden || task.kind === selectedOption?.kind) &&
-      all.findIndex((other) => other.kind === task.kind) === i,
-  );
+  // One menu entry per task kind, named after the selected task of that kind or else its first
+  // listed task. A hidden task is listed only while a task link has selected it.
+  const taskKinds = [
+    ...new Set((catalog?.tasks ?? []).map((task) => task.kind)),
+  ].flatMap((kind) => {
+    const ofKind = (catalog?.tasks ?? []).filter((task) => task.kind === kind);
+    const shown =
+      selectedOption?.kind === kind
+        ? selectedOption
+        : ofKind.find((task) => !task.hidden);
+    return shown ? [shown] : [];
+  });
   const keywordOptions = selectedOption?.keyword
     ? (catalog?.tasks ?? []).filter(
         (task) => task.kind === selectedOption.kind && task.keyword,
@@ -396,6 +426,11 @@ export default function App() {
     )
       .then(async (r) => {
         if (r.status === 401) throw new Error(ACCESS_LINK_ERROR);
+        if (r.status === 503)
+          throw new Error(
+            (await r.json().catch(() => ({}))).error ??
+              "Could not load the selected task.",
+          );
         if (!r.ok) throw new Error("Could not load the selected task.");
         return r.json() as Promise<Configuration>;
       })
@@ -947,7 +982,10 @@ export default function App() {
             </div>
           )}
           <main className="workspace">
-            <TaskPanel config={engine.session.config} />
+            <TaskPanel
+              config={engine.session.config}
+              onView={(view) => engine.taskDataViewed(view)}
+            />
             <section className="chat-panel">
               <div className="chat-heading">
                 <div>

@@ -1,6 +1,6 @@
 # CompareThink Pilot
 
-인간–AI 채팅과 연속 think-aloud 음성을 수집하는 웹 기반 연구 파일럿입니다. LiveIdeaBench 기반 연구 아이디어 과제(KIXLAB 키워드 선택)와 공식 TravelPlanner 문제를 제공하며 세션 시작 전에 선택할 수 있습니다. 원자료와 시간상의 경계를 보존하며, 프롬프트/메시지를 연구상의 move나 node로 정의하지 않습니다. 종료 후 로컬 Whisper 또는 별도 STT API로 전사하여 리뷰할 수 있습니다. 실시간 전사, 자동 node/link 분석, 학습 및 정답 채점은 포함하지 않습니다.
+인간–AI 채팅과 연속 think-aloud 음성을 수집하는 웹 기반 연구 파일럿입니다. LiveIdeaBench 기반 연구 아이디어 과제(KIXLAB 키워드 선택)와 샌프란시스코 여행 계획 과제(TravelPlanner 요청 + RealTravel 실제 관광지·리뷰)를 제공하며 세션 시작 전에 선택할 수 있습니다. 원자료와 시간상의 경계를 보존하며, 프롬프트/메시지를 연구상의 move나 node로 정의하지 않습니다. 종료 후 로컬 Whisper 또는 별도 STT API로 전사하여 리뷰할 수 있습니다. 실시간 전사, 자동 node/link 분석, 학습 및 정답 채점은 포함하지 않습니다.
 
 ## 실행
 
@@ -27,7 +27,7 @@ npm run preview      # http://localhost:4173, API 미들웨어 포함
 
 ## 참가자 진행
 
-상단 **Language / 언어**에서 **English / 한국어**를 선택할 수 있습니다. 선택은 이 브라우저에 유지되며 `?lang=en` / `?lang=ko` 링크로도 지정할 수 있습니다. **Session setup → Task / 세션 준비 → 과제**에서 과제를 선택하고 마이크를 확인합니다. 과제 수행 화면은 과제와 채팅 패널로 나뉩니다. 앱 버전은 `0.4.0`, 연구 아이디어 과제 버전은 `1.0.0`, TravelPlanner 과제 버전은 `1.1.0`, (목록에서 내린) Blocksworld 과제 표현 버전은 `1.2.0`입니다.
+상단 **Language / 언어**에서 **English / 한국어**를 선택할 수 있습니다. 선택은 이 브라우저에 유지되며 `?lang=en` / `?lang=ko` 링크로도 지정할 수 있습니다. **Session setup → Task / 세션 준비 → 과제**에서 과제를 선택하고 마이크를 확인합니다. 과제 수행 화면은 과제와 채팅 패널로 나뉩니다. 앱 버전은 `0.4.0`, 연구 아이디어 과제 버전은 `1.0.0`, 샌프란시스코 여행 계획 과제 버전은 `2.1.0`(목록에서 내린 TravelPlanner 과제는 `1.1.0`), (목록에서 내린) Blocksworld 과제 표현 버전은 `1.2.0`입니다.
 
 언어는 안내 화면에 진입하기 전 선택하며, 안내·과제 수행 중에는 변경하지 못합니다. 한국어 버전은 준비·안내·과제 설명·채팅 UI·종료 리뷰·음성 구간·전사 UI를 번역합니다. 사용자 메시지, 모델 응답, 전사 결과와 원본 오류 기록은 자동 번역하지 않습니다. 서버가 선택한 언어의 과제 설정을 제공하고 config ID에 고정하므로 참가자와 AI에는 같은 과제 내용이 제공됩니다. `session.json`의 `ui_language`, `config.task.language`, 실제 안내문, `task.json`의 번역문·원문·출처 변경 사항으로 제시 언어를 확인할 수 있습니다. 화면 언어와 STT 인식 언어는 별개이며 STT 언어는 서버의 `STT_LANGUAGE` 설정을 따릅니다.
 
@@ -38,7 +38,7 @@ npm run preview      # http://localhost:4173, API 미들웨어 포함
 **Back to participant setup / 참가자 준비 화면으로 돌아가기**는 목록과 리뷰를 닫고 새 익명 참가자 ID로 돌아갑니다. 새로고침 후 관리 화면을 보려면 다시 `admin`을 입력해야 합니다. 관리 화면은 현재 origin/브라우저 프로필의 IndexedDB 자료를 보는 로컬 UI 진입 구분이며 비밀번호 기반 서버 인증은 아닙니다. 기존 자료는 삭제하거나 이동하지 않습니다.
 
 1. 과제 선택 → 익명 참가자 ID 확인 → 마이크 테스트 녹음 → 재생하여 본인 목소리 확인.
-2. 선택한 과제의 안내와 think-aloud·수집 안내 확인. 연구 아이디어 과제는 선택한 키워드와 좋은 아이디어의 기준, TravelPlanner는 여행 요청과 제공된 여행 자료를 확인합니다.
+2. 선택한 과제의 안내와 think-aloud·수집 안내 확인. 연구 아이디어 과제는 선택한 키워드와 좋은 아이디어의 기준, 여행 계획 과제는 여행 요청과 제공된 여행 자료·관광지 리뷰를 확인합니다.
 3. **과제 시작**을 누르면 과제 수행 화면이 열립니다. **녹음은 꺼진 상태로 시작**하며 마이크를 열지 않습니다.
 4. 참가자가 상단 **Start recording / 녹음 시작**을 누르면 녹음하고, **Stop recording / 녹음 종료**를 누르면 끝내고 저장합니다. 한 번의 시작–종료가 하나의 녹음 segment입니다. 녹음 중에는 버튼 상태와 경과 시간을, 종료 후에는 "Recording N saved" 같은 저장 결과를 표시하며, 녹음이 AI 대화에 전송되지 않는다는 안내가 옆에 있습니다. 녹음 중에 입력·전송하거나 AI 응답이 시작·완료되어도 녹음은 끊기거나 나뉘지 않습니다. 채팅은 녹음 여부와 관계없이 사용할 수 있습니다. 강제 턴 수, 녹음 횟수, 시간 제한, 특정 탐색을 유도하는 질문은 없습니다.
 5. **최종 계획 작성**에서 계획을 직접 작성하고 **최종 계획 제출 및 종료**를 누릅니다. AI 응답은 자동 제출되지 않습니다. 제출 없이 끝내면 불완전 수집으로 남습니다.
@@ -99,7 +99,35 @@ node scripts/importPlanbench.mjs /tmp/planbench.json 9bd247838ec314f048f6a37a147
 
 추출기는 원본 구조와 대상 조건을 확인하고 예제와 풀이를 제외합니다. 다른 instance를 사용할 때는 추출기와 참가자에게 제시하는 문구를 함께 변경해야 합니다. 참가자 UI에는 정답이 있는 원본 파일로의 직접 링크를 제공하지 않습니다. 출처 URL은 연구용 내보내기 메타데이터에 보존됩니다.
 
-### TravelPlanner
+### 샌프란시스코 여행 계획 과제 (TravelPlanner + RealTravel)
+
+기존 TravelPlanner 과제를 대체하는, 실제에 더 가까운 여행 계획 과제입니다. 참가자는 **자기 자신이 가는 여행**으로 생각하고 자신의 관심사와 여행 스타일에 맞게 계획합니다. RealTravel의 사용자 프로필·선호는 사용하지 않습니다.
+
+- 요청·교통·숙소·음식점: TravelPlanner validation **row 18**(Seattle → San Francisco, 2022-03-21~23, 1인, 아래 TravelPlanner와 같은 고정 커밋). **예산은 원문 $900에서 $1,800으로 올렸습니다(과제 2.1.0).** $900에서는 2박 가능한 숙소 7곳 중 보통 항공편·식사로 1~3곳만 남아 사실상 최저가 정답에 가까웠기 때문입니다. $1,800이면 보통 선택으로 5곳(싸게 가면 6곳)을 고를 수 있어 취향이 드러나면서도 제약으로 남습니다. 참가자·AI가 보는 요청 문장과 예산만 바꾸고 원문 요청과 예산은 `original`에, 변경 사유는 `source.changes`에 남깁니다. 항공편 가는 편 19개·오는 편 17개, 자가운전·택시, 음식점 27곳, 숙소 11곳.
+- 관광지: [RealTravel](https://github.com/cliftclift/PTS)(Shao et al., _Personal Travel Solver_, [ACL 2025](https://aclanthology.org/2025.acl-long.1339/), 커밋 `acaae87d6f32070c322191b5705bff87ce658d1b`)의 San Francisco 관광지 **200곳**. Google 지도 실제 장소의 설명·분류·평점·리뷰 수·운영 시간·특징과, 장소마다 최대 10개(총 1,914개)의 방문자 리뷰(별점·원문, 작성자 정보 없음)를 씁니다. TravelPlanner의 관광지 20곳은 이 목록으로 바뀝니다. RealTravel의 LLM 장단점 요약은 쓰지 않습니다.
+- 숙소·음식점은 두 데이터셋 모두 TravelPlanner 자료입니다(숙소는 다른 도시 이름이 붙은 목록, 리뷰 없음). 기존과 같이 "도시 열을 따른다"는 규칙으로 안내합니다.
+- **AI의 리뷰 조회 도구**: AI 지시문에는 관광지 정보(ID 포함)만 들어가고 리뷰는 없습니다. AI는 `get_attraction_reviews`(관광지 ID 최대 10개) 함수 도구로 리뷰를 읽습니다. 서버가 과제 자료에서만 결과를 만들어 모델에 돌려주고 같은 응답을 이어서 스트리밍합니다(한 응답에 최대 4회 조회, 이후에는 `tool_choice: "none"`으로 텍스트 응답). 도구 정의는 `config_id`에 포함됩니다. 지시문은 요청마다 약 3.6만 토큰입니다. 이전 대화의 조회 결과는 다음 요청에 다시 보내지 않으므로 AI는 필요하면 다시 조회합니다. 응답 제한 시간은 300초입니다.
+- 기록: AI 조회는 `ai_tool_call`(시작/완료, 인자, 조회한 ID·이름·리뷰 수, 오류) 이벤트와 `messages.json`의 `tool_calls`에 남습니다. 리뷰 본문은 과제 자료(`task.json`의 `attraction_reviews`)에 있으므로 이벤트에는 넣지 않습니다. 참가자가 자료 탭을 바꾸거나 관광지 리뷰를 열고 닫으면 `task_data_viewed` 이벤트가 남습니다. 채팅에는 "Read reviews: …"로 AI가 읽은 장소를 표시합니다.
+- 화면: 관광지 탭에서 이름·분류·설명 검색, 평점·Google 리뷰 수 정렬, 장소별 상세 정보와 리뷰 원문 펼치기. 리뷰는 한국어 화면에서도 번역하지 않습니다.
+- 계획 규칙: 직접 가는 여행처럼 계획, 정답 일정 없음, 고정 자료 사용, 관광지 리뷰는 2021년까지의 과거 의견, 총비용은 TravelPlanner 공식 평가(`get_total_cost()`)와 같은 방식(PTS의 비용 제약과도 같음: 교통·숙박·식사), 관광지 입장료·시내 이동은 제외.
+
+**라이선스와 데이터 생성**: PTS 저장소와 Google Local 데이터셋 페이지에는 재배포를 허락하는 라이선스가 없습니다(인용 요청만 있음, 2026-11-28 확인). 이 저장소는 공개 저장소이므로 관광지 자료와 리뷰는 **Git에 넣지 않습니다**. 커밋하는 [`tasks/travelplanner-realtravel-row-18.json`](tasks/travelplanner-realtravel-row-18.json)에는 TravelPlanner 자료(CC BY 4.0)와 로컬 파일의 SHA-256만 있습니다. 서버를 실행하는 곳마다 아래처럼 `tasks/local/realtravel-san-francisco.json`(git-ignored)을 만드세요. 파일이 없거나 해시가 다르면 이 과제만 "사용할 수 없음"으로 표시되고(`/api/config` 503, 생성 명령 안내) 다른 과제는 그대로 동작합니다. 자동 테스트도 이 파일이 필요합니다.
+
+```bash
+C=8736504ecfc31b7f8b7e40122873c337e83fff7c P=acaae87d6f32070c322191b5705bff87ce658d1b D=/tmp/pts
+curl -L "https://huggingface.co/datasets/osunlp/TravelPlanner/resolve/$C/validation.csv" -o /tmp/travelplanner-validation.csv
+curl -L "https://huggingface.co/datasets/osunlp/TravelPlanner/resolve/$C/validation_ref_info.jsonl" -o /tmp/travelplanner-validation-ref.jsonl
+for f in database/attractions/attractions.csv data_process/2-poi_data_process/meta-city-all-attraction-19976.jsonl data_process/2-poi_data_process/10_selected_reviews.json; do
+  mkdir -p "$D/$(dirname $f)" && curl -L "https://raw.githubusercontent.com/cliftclift/PTS/$P/$f" -o "$D/$f"
+done
+python3 scripts/importRealTravel.py /tmp/travelplanner-validation.csv /tmp/travelplanner-validation-ref.jsonl $C 18 $D $P 1800
+```
+
+논문에 쓸 때는 TravelPlanner, PTS(RealTravel), Google Local 데이터셋의 두 논문(UCTopic, ACL 2022; Personalized Showcases, SIGIR 2023)을 인용합니다. 자료를 공개해야 하면 데이터셋 문의처(Jiacheng Li)에 확인하세요.
+
+### TravelPlanner (목록에서 내림)
+
+위 과제로 대체했습니다. `?task=travelplanner-validation-row-0` 링크와 이전 세션 리뷰에서 계속 사용합니다.
 
 [공식 저장소](https://github.com/OSU-NLP-Group/TravelPlanner)와 [공식 데이터셋](https://huggingface.co/datasets/osunlp/TravelPlanner)의 **sole-planning** 자료를 이용한 인간–AI 협업 과제입니다. 원본 도구 환경이나 자동 벤치마크 채점을 실행하는 구성은 아닙니다.
 
@@ -330,6 +358,7 @@ Session review의 각 Exchange 위에서 다음 구간을 선택해 들을 수 �
 | 대화          | `prompt_sent`, `ai_request_started`, `ai_request_dispatched`, `ai_response_headers_received`, `ai_first_text_received`, `ai_provider_response`, `ai_text_received`, `ai_first_display`, `ai_paint_observed`, `ai_completed`, `ai_stop_requested`, `ai_interrupted`, `ai_failed`         |
 | 음성          | `recording_start_requested`, `recording_started`, `audio_chunk_received`, `recording_stop_requested`, `recording_stopped`, `recording_segment_saved`, `recording_start_cancelled`, `recording_error`, `recording_muted`, `recording_unmuted` (이전 세션: `recording_restart_requested`) |
 | 장애/관찰     | `storage_error`, `storage_recovered`, `network_offline`, `network_online`, `collection_gap_started`, `collection_gap_ended`, `collector_heartbeat`, `collector_suspension`, `collector_interrupted`, `visibility_changed`                                                               |
+| 과제 자료     | `task_data_viewed` (자료 탭 전환, 관광지 리뷰 열기/닫기), `ai_tool_call` (AI의 리뷰 조회)                                                                                                                                                                                               |
 | 입력 초안     | `draft_started`, `draft_snapshot`, `draft_pasted`, `final_panel_toggled`                                                                                                                                                                                                                |
 | 제출/내보내기 | `final_submitted`, `export_requested`, `export_error`                                                                                                                                                                                                                                   |
 
@@ -379,7 +408,7 @@ session.json          # 익명 ID, 설정, 과제·모델·앱 버전, 안내 �
 - `tasks/types.ts`, `registry.ts`: 과제 형식, 목록, 기본값, 모델에 제공하는 과제 내용.
 - `tasks/*.json`: 예제/정답이 제거된 과제와 출처·참고 자료.
 - `src/pilot/TravelTaskPanel.tsx`: 여행 요청·조건 및 원본 여행 자료 표.
-- `scripts/importPlanbench.mjs`, `scripts/importTravelPlanner.py`: 공식 원본에서 안전한 과제 추출.
+- `scripts/importPlanbench.mjs`, `scripts/importTravelPlanner.py`: 공식 원본에서 안전한 과제 추출. `scripts/importRealTravel.py`: TravelPlanner 요청에 RealTravel 관광지·리뷰를 붙인 여행 과제와 로컬 관광지 파일 생성.
 
 `npm test`는 과제 분리, 요청 allowlist, 설정 고정, UTF-8 스트리밍, ZIP 보존, IndexedDB 장애/재시도, 연속 녹음 생명주기를 검사합니다. `npm run test:browser`는 실제 Chrome의 MediaStream/MediaRecorder/IndexedDB/다운로드를 사용합니다. getUserMedia 장치 경계에 Web Audio로 만든 알려진 합성 신호를 주입하고 외부 모델은 제어된 SSE fixture로 대체합니다. 실제 OS 마이크 권한/장치 캡처를 통과한 검증은 아닙니다. 녹음된 Opus를 실제로 디코딩해 입력·대기·응답 중 음성 신호를 확인하고, 요청별 시점/음성 매핑, 초안 미수집, 한글 IME, 부분 응답 실패, 사용자 중단, 마이크 재연결, 저장 오류, 미종료 복구를 검증합니다. 두 과제의 선택·직접 링크·세션 내 과제 교체 차단·TravelPlanner 자료의 참가자/AI 일치·과제별 내보내기도 검사합니다. 실제 사람의 발화 및 실제 모델 API 연결 확인은 파일럿 시작 전 실제 장치에서 별도로 수행하세요.
 

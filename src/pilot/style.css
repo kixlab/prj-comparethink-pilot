@@ -1810,3 +1810,70 @@ audio {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+.attraction-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 8px 0;
+}
+.attraction-search input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+}
+.attraction-search span {
+  color: var(--muted);
+}
+.attraction-id {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.detail-row > td {
+  background: #f7f8f9;
+}
+.attraction-detail dl {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 10px;
+}
+.attraction-detail dl > div {
+  display: grid;
+  grid-template-columns: minmax(80px, max-content) 1fr;
+  gap: 8px;
+}
+.attraction-detail dt {
+  color: var(--muted);
+}
+.attraction-detail dd {
+  margin: 0;
+  white-space: normal;
+}
+.review-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+.review-list p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  max-width: 72ch;
+}
+.review-list .stars {
+  color: #8a5a00;
+  letter-spacing: 1px;
+}
+/* Attraction rows carry long text (names, reviews); let them wrap instead of widening the table. */
+.attraction-group .reference-table-scroll td {
+  white-space: normal;
+  vertical-align: top;
+}
+.attraction-group .reference-table-scroll td:first-child {
+  min-width: 160px;
+}
+.attraction-group .reference-table-scroll {
+  max-height: 560px;
+}

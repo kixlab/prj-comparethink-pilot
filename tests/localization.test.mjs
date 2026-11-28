@@ -59,18 +59,34 @@ test("Korean tasks retain benchmark identities, originals and all reference valu
         korean.reference_information,
         original.reference_information,
       );
-      assert.match(korean.query, /2022년 3월 13일부터 15일.*1,400달러/);
+      const realTravel = Boolean(original.attraction_data);
+      assert.match(
+        korean.query,
+        realTravel
+          ? /2022년 3월 21일부터 23일.*1,800달러/
+          : /2022년 3월 13일부터 15일.*1,400달러/,
+      );
       assert.deepEqual(
         korean.trip_details.map((d) => d.value),
-        [
-          "Washington",
-          "Myrtle Beach",
-          "2022-03-13, 2022-03-14, 2022-03-15",
-          "3일",
-          "1",
-          "$1,400",
-        ],
+        realTravel
+          ? [
+              "Seattle",
+              "San Francisco",
+              "2022-03-21, 2022-03-22, 2022-03-23",
+              "3일",
+              "1",
+              "$1,800",
+            ]
+          : [
+              "Washington",
+              "Myrtle Beach",
+              "2022-03-13, 2022-03-14, 2022-03-15",
+              "3일",
+              "1",
+              "$1,400",
+            ],
       );
+      assert.deepEqual(korean.attraction_reviews, original.attraction_reviews);
       assert.equal(
         korean.planning_rules.length,
         original.planning_rules.length,

@@ -166,3 +166,13 @@ Blocksworld와 공식 TravelPlanner validation row 0을 시작 전 선택할 수
 - `npm test` 43개 통과. 단위 검사: 기본 꺼짐(마이크 열기 0회·청크 0개), 더블 클릭 시 마이크 1회·segment 1개, 전송·AI 응답 중 같은 segment 유지, 종료 중 재클릭 무시, 꺼진 동안 청크 증가 없음과 track 종료, 두 번째 segment의 시작 문맥, 세션 종료 시 진행 중 녹음 `session_end` 저장, ZIP manifest와 타임라인의 segment 분리, 권한 거부·장치 없음·track 종료 표시, 저장 실패 시 "saved" 미표시와 재시도 후 saved, 마이크 여는 중 세션 종료 시 녹음·열린 마이크 없음.
 - `npx playwright test` 16개 통과(Chrome, 합성 MediaStream + 실제 MediaRecorder). 새 검사는 권한 거부 표시, 더블 클릭, 경과 시간, 녹음 중 채팅, 종료 후 "Recording 1 saved", track 종료, 꺼진 동안 저장 청크 증가 없음, 세션 종료로 두 번째 segment 저장, ZIP의 segment별 파일·청크 순서·문맥, 리뷰의 segment 선택 재생, segment별 STT 요청 2건을 확인합니다. 기존 검사는 과제 시작 후 녹음 버튼을 누르도록 바꿨습니다.
 - 미검증(실제 장치): 실제 마이크와 브라우저 권한 팝업, 블루투스 장치 분리, Safari/Firefox, 실제 탭 닫기·브라우저 종료 시 마지막 청크 보존 범위는 자동 검사하지 않았습니다.
+
+## 샌프란시스코 여행 계획 과제 (2026-11-28, 과제 2.0.0)
+
+- TravelPlanner 과제를 TravelPlanner validation row 18(Seattle → San Francisco, $900) 요청과 RealTravel(PTS, ACL 2025)의 실제 관광지 200곳·리뷰 1,914개로 대체했습니다. 참가자는 자신의 선호로 계획하며 RealTravel 사용자 프로필은 쓰지 않습니다. 이전 과제는 링크로만 열립니다.
+- AI는 관광지 정보만 지시문으로 받고 리뷰는 `get_attraction_reviews` 함수 도구로 조회합니다. 서버가 과제 자료에서 결과를 만들고 같은 응답을 이어갑니다(최대 4회).
+- 라이선스: PTS와 Google Local 페이지에 재배포 조건이 없어, 관광지 자료는 git-ignored 로컬 파일로 생성하고 커밋 파일에는 SHA-256만 둡니다. 커밋 대상 파일에서 리뷰·설명 문구가 없는지 확인했습니다.
+- 함께 고친 문제: 교통 표가 "1,300 km"처럼 쉼표가 있는 거리를 해석하지 못해 자가운전·택시 비용이 비어 있던 문제(머틀비치는 쉼표가 없어 드러나지 않았음), 링크로 연 숨긴 과제가 과제 메뉴에서 다른 이름으로 보이던 문제, 녹음 버튼 변경 뒤 `task_started` 정의의 한국어 번역이 빠진 문제.
+- `npm test` 51개 통과(새 `tests/realtravel.test.mjs` 8개: 메뉴 교체·자료 해시·참가자/AI 정보 경계·조회 결과·도구 왕복·조회 횟수 제한·조회 뒤 실패·messages.json 정리). `npx playwright test` 17개 통과(새 시나리오: 관광지 검색·정렬·리뷰 펼치기, 자가운전 비용 정렬, AI 조회 표시와 이어진 응답, 양쪽 이벤트, 모델이 받은 요청 확인; 한국어 흐름은 새 과제로 변경). typecheck, build, format 통과.
+- 미검증: 실제 OpenAI·Bedrock 모델이 이 함수 도구를 호출하고 `store: false` 상태에서 결과를 받아 응답하는지는 fixture로만 확인했습니다. 실험 전에 실제 키로 한 번 확인해야 합니다.
+

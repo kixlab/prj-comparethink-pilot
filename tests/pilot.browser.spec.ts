@@ -5,7 +5,8 @@ import { unzipSync, strFromU8 } from "fflate";
 // Blocksworld is no longer in the task menu but still opens by task link; most capture tests use it.
 async function start(
   page: Page,
-  task: "travelplanner" | "blocksworld" | "liveidea" = "blocksworld",
+  // A task kind or an exact task_id, as in a ?task= link.
+  task = "blocksworld",
   { record = true } = {},
 ) {
   await page.goto(`/?task=${task}`);
@@ -281,7 +282,7 @@ test("Korean selection translates the complete participant and review flow and f
     .selectOption("ko");
   await page
     .getByRole("combobox", { name: "과제", exact: true })
-    .selectOption({ label: "TravelPlanner 여행 일정 과제" });
+    .selectOption({ label: "샌프란시스코 여행 계획 과제" });
   await page
     .getByRole("button", { name: "마이크 테스트 시작", exact: true })
     .click();
@@ -305,32 +306,43 @@ test("Korean selection translates the complete participant and review flow and f
   ]);
   // Every way to travel a route is compared in one table.
   const outbound = page.getByRole("table", {
-    name: "2022-03-13 · Washington → Myrtle Beach",
+    name: "2022-03-21 · Seattle → San Francisco",
     exact: true,
   });
-  await expect(outbound.getByRole("row")).toHaveCount(5);
+  await expect(outbound.getByRole("row")).toHaveCount(22);
   await expect(outbound).toContainText("자가운전");
-  await expect(outbound).toContainText("6시간 47분");
-  await expect(outbound.getByText("F3792603", { exact: true })).toBeVisible();
+  await expect(outbound).toContainText("12시간 28분");
+  await expect(outbound.getByText("F3534033", { exact: true })).toBeVisible();
   // The original tables, with their original columns, stay available.
   await page.getByText("원본 자료", { exact: true }).click();
-  const title = "2022-03-13 Washington → Myrtle Beach 항공편";
+  const title = "2022-03-21 Seattle → San Francisco 항공편";
   await page.locator("summary").filter({ hasText: title }).click();
   const flight = page.getByRole("table", { name: title, exact: true });
   await expect(
     flight.getByRole("columnheader", { name: "항공편 번호", exact: true }),
   ).toBeVisible();
-  await expect(flight.getByText("F3792603", { exact: true })).toBeVisible();
+  await expect(flight.getByText("F3534033", { exact: true })).toBeVisible();
+  // Attraction reviews stay in their original language under a Korean UI.
+  await page.getByRole("tab", { name: "관광지", exact: true }).click();
+  await expect(page.getByText("관광지 200곳 중 200곳")).toBeVisible();
+  await page.getByRole("button", { name: /^The Painted Ladies 리뷰/ }).click();
+  await expect(
+    page.getByRole("list", { name: "The Painted Ladies 방문자 리뷰" }),
+  ).toHaveAttribute("aria-label", "The Painted Ladies 방문자 리뷰");
+  await expect(page.locator(".review-list p[lang=en]").first()).toBeVisible();
   const koConfig = await (
     await page.request.get(
-      "/api/config?task_id=travelplanner-validation-row-0&language=ko",
+      "/api/config?task_id=travelplanner-realtravel-row-18&language=ko",
     )
   ).json();
   const enConfig = await (
     await page.request.get(
-      "/api/config?task_id=travelplanner-validation-row-0&language=en",
+      "/api/config?task_id=travelplanner-realtravel-row-18&language=en",
     )
   ).json();
+  expect(koConfig.task.attraction_reviews).toEqual(
+    enConfig.task.attraction_reviews,
+  );
   expect(await page.locator(".travel-query").innerText()).toBe(
     koConfig.task.query,
   );
@@ -1585,10 +1597,160 @@ test("microphone permission failure is visible and does not advance to the task"
   ).toBeDisabled();
 });
 
-test("TravelPlanner selection supplies the same complete travel data to the participant and AI and survives export", async ({
+test("San Francisco trip: the participant browses real attraction reviews, the AI looks them up with a tool, and both are logged", async ({
   page,
 }) => {
+  const local = JSON.parse(
+    await readFile("tasks/local/realtravel-san-francisco.json", "utf8"),
+  );
+  const firstReview: string = local.reviews.A001[0].text;
   await start(page, "travelplanner");
+  await expect(
+    page.getByRole("heading", {
+      name: "San Francisco trip planning task",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText(/The new budget is \$1,800/)).toBeVisible();
+  await expect(page.locator(".planning-rules")).toContainText(
+    "as if you were taking it yourself",
+  );
+  // Ground options with a thousands separator ("1,300 km") still parse into comparable costs.
+  const outbound = page.getByRole("table", {
+    name: "2022-03-21 · Seattle → San Francisco",
+    exact: true,
+  });
+  await outbound.getByRole("button", { name: /^Cost/ }).click();
+  await expect(outbound.getByRole("row").nth(1)).toContainText("Self-driving");
+  await expect(outbound.getByRole("row").nth(1)).toContainText("$65");
+  await expect(outbound.getByRole("row").nth(1)).toContainText("1,300 km");
+  await page.getByRole("tab", { name: "Attractions", exact: true }).click();
+  await expect(page.getByText("200 of 200 attractions")).toBeVisible();
+  const search = page.getByRole("searchbox", { name: "Search attractions" });
+  await search.fill("museum");
+  const matching = local.attractions.filter((a: any) =>
+    [a.Name, a.Category, a.Description].some((v) =>
+      String(v ?? "")
+        .toLowerCase()
+        .includes("museum"),
+    ),
+  ).length;
+  await expect(
+    page.getByText(`${matching} of 200 attractions`, { exact: true }),
+  ).toBeVisible();
+  await search.fill("");
+  // Sorting by Google review count puts the most-reviewed place first.
+  const table = page.getByRole("table", {
+    name: "Attractions in San Francisco",
+    exact: true,
+  });
+  await table.getByRole("button", { name: /^Google reviews/ }).click();
+  await table.getByRole("button", { name: /^Google reviews/ }).click();
+  const most = [...local.attractions].sort(
+    (a: any, b: any) => b["Google reviews"] - a["Google reviews"],
+  )[0];
+  await expect(table.getByRole("row").nth(1)).toContainText(most.Name);
+  const open = page.getByRole("button", {
+    name: `Reviews of The Painted Ladies (${local.reviews.A001.length})`,
+  });
+  await open.click();
+  await expect(open).toHaveAttribute("aria-expanded", "true");
+  const list = page.getByRole("list", {
+    name: "Visitor reviews of The Painted Ladies",
+  });
+  await expect(list.getByRole("listitem")).toHaveCount(
+    local.reviews.A001.length,
+  );
+  await expect(list).toContainText(firstReview.slice(0, 40));
+  await page.locator(".attraction-group").screenshot({
+    path: "test-results/realtravel-reviews-desktop.png",
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  // The AI reads reviews through the lookup tool; the reply continues with what it read.
+  await page
+    .getByRole("textbox", { name: "Message to AI" })
+    .fill("LOOK_UP_REVIEWS for A001 please");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(
+    page.getByRole("list", { name: "Reviews read by the AI" }),
+  ).toHaveText(
+    `Read reviews: The Painted Ladies (${local.reviews.A001.length})`,
+  );
+  await expect(page.locator(".message.assistant").last()).toContainText(
+    `Reviews of The Painted Ladies: "${firstReview.slice(0, 30)}"`,
+  );
+  await expect(
+    page.getByRole("button", { name: "Send", exact: true }),
+  ).toBeVisible();
+  await submit(page, "Day 1: Painted Ladies. Day 2: museums. Day 3: fly home.");
+  const files = await download(page);
+  const task = parsed(files, "task.json");
+  expect(task.task_id).toBe("travelplanner-realtravel-row-18");
+  expect(task.version).toBe("2.1.0");
+  expect(task.attraction_reviews.A001).toEqual(local.reviews.A001);
+  expect(parsed(files, "session.json").collection_status).toBe("complete");
+  const ai = parsed(files, "messages.json").find(
+    (m: any) => m.role === "assistant",
+  );
+  expect(ai.tool_calls).toHaveLength(1);
+  expect(ai.tool_calls[0].result).toMatchObject({
+    attraction_ids: ["A001", "A999"],
+    unknown_ids: ["A999"],
+    review_count: local.reviews.A001.length,
+  });
+  const events = text(files, "events.jsonl")
+    .trim()
+    .split("\n")
+    .map((line: string) => JSON.parse(line));
+  const viewed = events.filter((e: any) => e.type === "task_data_viewed");
+  expect(viewed.map((e: any) => e.payload.view)).toEqual([
+    "tab",
+    "reviews_opened",
+  ]);
+  expect(viewed[1].payload).toMatchObject({
+    attraction_id: "A001",
+    name: "The Painted Ladies",
+  });
+  expect(
+    events
+      .filter((e: any) => e.type === "ai_tool_call")
+      .map((e: any) => e.payload.phase),
+  ).toEqual(["started", "done"]);
+  // Review text never enters the session log through the tool events.
+  expect(
+    JSON.stringify(events.filter((e: any) => e.type === "ai_tool_call")),
+  ).not.toContain(firstReview);
+  const requests = (
+    await (await page.request.get("/__test/requests")).json()
+  ).filter((r: any) =>
+    r.input.some((m: any) => m.content === "LOOK_UP_REVIEWS for A001 please"),
+  );
+  expect(requests).toHaveLength(2);
+  expect(requests[0].tools.map((t: any) => t.name)).toEqual([
+    "get_attraction_reviews",
+  ]);
+  expect(requests[0].instructions).not.toContain(firstReview);
+  expect(requests[0].instructions).toContain('"ID":"A001"');
+  const output = requests[1].input.at(-1);
+  expect(output.type).toBe("function_call_output");
+  expect(JSON.parse(output.output).results[0].reviews).toEqual(
+    local.reviews.A001,
+  );
+  const context = JSON.parse(requests[0].instructions.split("\n\n").at(-1));
+  expect(context.reference_information).toEqual(task.reference_information);
+  expect(context.attraction_reviews).toBeUndefined();
+});
+
+test("the replaced TravelPlanner task still opens by link and supplies the same complete travel data to the participant and AI", async ({
+  page,
+}) => {
+  await start(page, "travelplanner-validation-row-0");
   await expect(
     page.getByRole("heading", {
       name: "TravelPlanner itinerary task",
@@ -1821,8 +1983,11 @@ test("task links and switching work before capture, and the server rejects a tas
     "blocksworld",
   ]);
   expect(
-    catalog.tasks.filter((t: any) => t.hidden).map((t: any) => t.kind),
-  ).toEqual(["blocksworld"]);
+    catalog.tasks.filter((t: any) => t.hidden).map((t: any) => t.task_id),
+  ).toEqual([
+    "travelplanner-validation-row-0",
+    "planbench-blocksworld-task1-instance2",
+  ]);
   expect(JSON.stringify(catalog)).not.toContain("reference_information");
   const block = await (
     await page.request.get(
@@ -1858,11 +2023,16 @@ test("task links and switching work before capture, and the server rejects a tas
   await page.goto("/?task=travelplanner");
   const selection = page.getByRole("combobox", { name: "Task", exact: true });
   await expect(selection).toHaveValue("travelplanner");
-  // The retired task is not offered in the menu, but its link still selects it.
+  // Retired tasks are not offered in the menu, but their links still select them.
   await expect(selection.locator("option")).toHaveText([
     "Research idea task",
-    "TravelPlanner itinerary task",
+    "San Francisco trip planning task",
   ]);
+  await page.goto("/?task=travelplanner-validation-row-0");
+  await expect(selection).toHaveValue("travelplanner");
+  await expect(selection.locator("option:checked")).toHaveText(
+    "TravelPlanner itinerary task",
+  );
   await page.goto("/?task=blocksworld");
   await expect(selection).toHaveValue("blocksworld");
   await page.reload();

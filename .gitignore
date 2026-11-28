@@ -12,3 +12,7 @@ playwright-report/
 data/
 # Temporary bundle Vite writes while loading the config; it made every server start look "-dirty".
 vite.config.ts.timestamp-*
+
+# RealTravel attraction data (Google Local metadata and reviews): no redistribution license; generate with scripts/importRealTravel.py
+tasks/local/
+scripts/__pycache__/

@@ -2,7 +2,14 @@ import { useI18n } from "./i18n";
 import type { TravelPlannerTask } from "../../tasks/types";
 import TravelDataView from "./TravelDataView";
 
-export default function TravelTaskPanel({ task }: { task: TravelPlannerTask }) {
+export default function TravelTaskPanel({
+  task,
+  onView,
+}: {
+  task: TravelPlannerTask;
+  /** Logs what the participant opens; absent before the task starts. */
+  onView?: (view: Record<string, unknown>) => void;
+}) {
   const { t } = useI18n();
   return (
     <aside className="task-panel travel-task-panel">
@@ -20,7 +27,11 @@ export default function TravelTaskPanel({ task }: { task: TravelPlannerTask }) {
       </dl>
       <h3>{t("Travel data")}</h3>
       <p>{task.reference_notice}</p>
-      <TravelDataView reference={task.reference_information} />
+      <TravelDataView
+        reference={task.reference_information}
+        reviews={task.attraction_reviews}
+        onView={onView}
+      />
       <h3>{t("Planning rules")}</h3>
       <ul className="state-list planning-rules">
         {task.planning_rules.map((r) => (
@@ -40,6 +51,14 @@ export default function TravelTaskPanel({ task }: { task: TravelPlannerTask }) {
       <p>{task.final_instruction}</p>
       <details className="source">
         <summary>{t("Task source and adaptation")}</summary>
+        {task.source.secondary_sources?.map((source) => (
+          <p key={source.repository}>
+            {t(
+              "Attractions and visitor reviews: RealTravel (Personal Travel Solver, ACL 2025), from the Google Local dataset. Reviews are shown as written and are not translated.",
+            )}{" "}
+            {source.attribution}
+          </p>
+        ))}
         <p>
           {t("TravelPlanner · ")}
           {task.source.split}
