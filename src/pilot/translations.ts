@@ -470,7 +470,7 @@ const ko: Record<string, string> = {
     "생각을 녹음하거나 건너뛰면 입력할 수 있습니다",
   "Think aloud before writing": "쓰기 전에 생각 말하기",
   "Say what you are thinking. Press Stop recording when you are done to start writing.":
-    "떠오르는 생각을 말해 주세요. 다 말했으면 녹음 종료를 누르고 메시지를 쓰세요.",
+    "떠오르는 생각을 말해 주세요. 다 말했으면 녹음 종료를 누른 뒤 쓰세요.",
   Skip: "건너뛰기",
   "Think aloud": "생각 말하기",
   "Before writing, please say whatever you are thinking.":
@@ -482,7 +482,7 @@ const ko: Record<string, string> = {
   "While the reply appears, keep saying whatever you are thinking.":
     "답변이 나오는 동안에도 떠오르는 생각을 계속 말해 주세요.",
   "Press Start recording, then Stop recording to start writing. Or press Skip.":
-    "녹음 시작 → 녹음 종료를 누르면 메시지를 쓸 수 있습니다. 건너뛰기를 눌러도 됩니다.",
+    "녹음 시작 → 녹음 종료를 누르면 쓸 수 있습니다. 건너뛰기를 눌러도 됩니다.",
   "Recording · keep talking. Each step is marked in it.":
     "녹음 중 · 계속 말해 주세요. 단계가 바뀌는 시점은 녹음에 함께 기록됩니다.",
   "You can start writing. If you want to say more first, press Start recording again.":
