@@ -13,7 +13,7 @@ import IdeaTaskPanel from "./IdeaTaskPanel";
 import MarkdownText from "./MarkdownText";
 import { SessionEngine } from "./engine";
 import SessionReview from "./SessionReview";
-import RecordingControl from "./RecordingControl";
+import RecordingControl, { ThinkAloudCue } from "./RecordingControl";
 import { useI18n } from "./i18n";
 import { ACCESS_LINK_ERROR, apiFetch } from "./access";
 import {
@@ -672,7 +672,7 @@ export default function App() {
       engine.busy ||
       composing.current ||
       engine.journal.blocked ||
-      engine.ending
+      !engine.canWrite
     )
       return;
     const text = prompt;
@@ -1012,14 +1012,25 @@ export default function App() {
                 <div ref={chatBottom} />
               </div>
               <div className="composer">
+                {!engine.ending && !(engine.finalOpen && !engine.busy) && (
+                  <ThinkAloudCue engine={engine} />
+                )}
                 <label htmlFor="chat-input" className="sr-only">
                   {t("Message to AI")}
                 </label>
                 <textarea
                   id="chat-input"
                   value={prompt}
-                  placeholder={t("Type a message…")}
-                  disabled={engine.ending}
+                  placeholder={
+                    engine.busy
+                      ? t("You can write again after the AI's reply")
+                      : engine.finalOpen
+                        ? t("Close the final answer to keep chatting")
+                        : engine.gate === "prompt"
+                          ? t("Record your thoughts or skip to start writing")
+                          : t("Type a message…")
+                  }
+                  disabled={!engine.canWrite}
                   onChange={(e) => {
                     setPrompt(e.currentTarget.value);
                     engine.draft("prompt", e.currentTarget.value);
@@ -1062,6 +1073,7 @@ export default function App() {
                       className="primary compact"
                       disabled={
                         !prompt.trim() ||
+                        !engine.canWrite ||
                         engine.journal.blocked ||
                         engine.ending
                       }
@@ -1089,8 +1101,12 @@ export default function App() {
                 <section className="final-panel">
                   <h3>{t(finalLabels.heading)}</h3>
                   <p>{engine.session.config.task.final_instruction}</p>
+                  {!engine.ending && !engine.busy && (
+                    <ThinkAloudCue engine={engine} />
+                  )}
                   <textarea
                     aria-label={t(finalLabels.heading)}
+                    disabled={!engine.canWriteFinal}
                     rows={6}
                     value={finalAnswer}
                     onChange={(e) => {
@@ -1103,7 +1119,11 @@ export default function App() {
                         e.clipboardData.getData("text"),
                       )
                     }
-                    placeholder={t(finalLabels.placeholder)}
+                    placeholder={
+                      engine.gate === "final"
+                        ? t("Record your thoughts or skip to start writing")
+                        : t(finalLabels.placeholder)
+                    }
                   />
                   {wordLimit && (
                     <p
@@ -1125,6 +1145,7 @@ export default function App() {
                     className="primary"
                     disabled={
                       !finalAnswer.trim() ||
+                      !engine.canWriteFinal ||
                       working ||
                       (!!wordLimit && finalWords > wordLimit.max)
                     }

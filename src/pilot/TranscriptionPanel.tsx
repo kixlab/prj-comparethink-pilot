@@ -9,6 +9,7 @@ import type {
   TranscriptionResult,
 } from "./transcriptionTypes";
 import { displayTranscriptions } from "./transcriptionTypes";
+import { phaseAt, phaseLabels } from "./timing";
 import {
   loadTranscriptions,
   retryTranscriptionWrites,
@@ -439,24 +440,40 @@ export default function TranscriptionPanel({
                   · {record.configuration.model}
                   {record.status === "partial" ? t(" · Partial") : ""}
                 </div>
-                {record.result?.cues.map((cue) => (
-                  <div
-                    className={`transcript-cue ${activeCueId === cue.cue_id ? "active" : ""}`}
-                    key={cue.cue_id}
-                  >
-                    <button
-                      className="text-button"
-                      aria-label={t("Play transcript at {time}", {
-                        time: time(cue.start_t_ms),
-                      })}
-                      onClick={() => onSeek(cue.start_t_ms)}
+                {record.result?.cues.map((cue) => {
+                  const recorded = snapshot.session.audio_segments.find(
+                    (s) => s.segment_id === record.segment_id,
+                  );
+                  const phase = recorded
+                    ? phaseAt(recorded, cue.start_t_ms)
+                    : null;
+                  return (
+                    <div
+                      className={`transcript-cue ${activeCueId === cue.cue_id ? "active" : ""}`}
+                      key={cue.cue_id}
+                      data-phase={phase?.phase}
                     >
-                      {time(cue.start_t_ms)}
-                      <small>– {time(cue.end_t_ms)}</small>
-                    </button>
-                    <p>{cue.text}</p>
-                  </div>
-                ))}
+                      <button
+                        className="text-button"
+                        aria-label={t("Play transcript at {time}", {
+                          time: time(cue.start_t_ms),
+                        })}
+                        onClick={() => onSeek(cue.start_t_ms)}
+                      >
+                        {time(cue.start_t_ms)}
+                        <small>– {time(cue.end_t_ms)}</small>
+                      </button>
+                      <p>
+                        {phase && (
+                          <span className="cue-phase-tag">
+                            {t(phaseLabels[phase.phase])}
+                          </span>
+                        )}
+                        {cue.text}
+                      </p>
+                    </div>
+                  );
+                })}
                 {record.result?.untimed_text && (
                   <div className="transcript-untimed">
                     <small>

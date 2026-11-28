@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Message, Snapshot } from "./types";
 import { errorText } from "./types";
 import { messagesFromEvents } from "./export";
-import { audioTimeline } from "./timing";
+import { audioTimeline, covers } from "./timing";
 import TranscriptionPanel from "./TranscriptionPanel";
 import AudioWindowControls from "./AudioWindowControls";
 import MarkdownText from "./MarkdownText";
@@ -405,11 +405,7 @@ export default function SessionReview({
         ? session.audio_segments.find(
             (s) => s.segment_id === windowRun.current!.part.segment_id,
           )
-        : session.audio_segments.find(
-            (s) =>
-              value >= s.started_t_ms &&
-              value <= (s.ended_t_ms ?? session.last_t_ms),
-          );
+        : session.audio_segments.find((s) => covers(session, s, value));
     const gap = audioGaps.find(
       (g) =>
         g.kind.startsWith("audio") &&

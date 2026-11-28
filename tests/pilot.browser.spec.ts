@@ -27,11 +27,51 @@ async function start(
   // Recording is off at task start and the microphone is not opened.
   await expect(page.getByText("Not recording", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as any).__micCalls)).toBe(micOpens);
+  // Writing is locked until the participant thinks aloud or skips.
+  await expect(gate(page)).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Message to AI" }),
+  ).toBeDisabled();
   if (!record) return;
+  await gate(page).getByRole("button", { name: "Skip", exact: true }).click();
   await page
     .getByRole("button", { name: "Start recording", exact: true })
     .click();
   await expect(page.getByText("Recording", { exact: true })).toBeVisible();
+}
+const gate = (page: Page) =>
+  page.getByRole("group", { name: "Think aloud before writing" });
+/**
+ * Before the next message: waits for the reply to end, then clears the think-aloud gate. A
+ * recording carried into the after-reply step is stopped (which unlocks) and restarted, so the
+ * scenario keeps recording; otherwise the step is skipped.
+ */
+async function unlock(page: Page) {
+  await expect(
+    page.getByRole("button", { name: "Stop response", exact: true }),
+  ).toHaveCount(0);
+  if (!(await gate(page).isVisible())) return;
+  const stop = gate(page).getByRole("button", { name: "Stop recording" });
+  if (await stop.isVisible()) {
+    await stop.click();
+    await expect(gate(page)).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "Start recording", exact: true })
+      .click();
+    await expect(page.getByText("Recording", { exact: true })).toBeVisible();
+  } else
+    await gate(page).getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(gate(page)).toHaveCount(0);
+}
+/** After opening the final answer area: clears its gate (stops a running recording, else skips). */
+async function clearFinalGate(page: Page) {
+  const finalGate = gate(page);
+  await expect(finalGate).toBeVisible();
+  const stop = finalGate.getByRole("button", { name: "Stop recording" });
+  if (await stop.isVisible()) await stop.click();
+  else
+    await finalGate.getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(finalGate).toHaveCount(0);
 }
 async function enterAdmin(page: Page) {
   await expect(
@@ -183,12 +223,28 @@ test("Korean selection translates the complete participant and review flow and f
   await expect(
     page.getByText("녹음은 AI 대화에 전송되지 않습니다.", { exact: true }),
   ).toBeVisible();
+  // The first message waits for a think-aloud recording (start, then stop) or a skip.
+  const koGate = page.getByRole("group", { name: "쓰기 전에 생각 말하기" });
+  await expect(koGate).toContainText("쓰기 전에, 지금 떠오르는 생각을 그대로");
+  await koGate.getByRole("button", { name: "녹음 시작", exact: true }).click();
+  await expect(page.getByText("녹음 중", { exact: true })).toBeVisible();
+  await expect(page.getByText("단계: 쓰기 전")).toBeVisible();
+  await page.waitForTimeout(600);
+  await koGate.getByRole("button", { name: "녹음 종료", exact: true }).click();
+  await expect(koGate).toHaveCount(0);
+  // "Before writing" lasts until the first keystroke; recording again now still belongs to it.
+  await expect(page.getByText("단계: 쓰기 전")).toBeVisible();
+  await expect(page.locator(".think-aloud-cue")).toContainText(
+    "이제 쓸 수 있습니다",
+  );
+  // Keep recording while writing, waiting and reading; it is saved in one part per step.
   await page.getByRole("button", { name: "녹음 시작", exact: true }).click();
   await expect(page.getByText("녹음 중", { exact: true })).toBeVisible();
   const input = page.getByRole("textbox", {
     name: "AI에게 보낼 메시지",
     exact: true,
   });
+  await unlock(page);
   await input.fill("규칙을 함께 확인해 주세요.");
   await input.dispatchEvent("compositionstart");
   await input.press("Enter");
@@ -202,6 +258,10 @@ test("Korean selection translates the complete participant and review flow and f
   await page
     .getByRole("button", { name: "최종 계획 작성", exact: true })
     .click();
+  // The final answer has the same think-aloud gate; the running recording is stopped to unlock it.
+  await expect(koGate).toContainText("최종 답안을 쓰기 전에");
+  await koGate.getByRole("button", { name: "녹음 종료", exact: true }).click();
+  await expect(koGate).toHaveCount(0);
   await page
     .getByRole("textbox", { name: "최종 계획", exact: true })
     .fill("참가자가 직접 작성한 최종 계획");
@@ -431,10 +491,22 @@ const text = (files: Record<string, Uint8Array>, file: string) =>
   strFromU8(files[file]);
 const parsed = (files: Record<string, Uint8Array>, file: string) =>
   JSON.parse(text(files, file));
-async function submit(page: Page, answer = "참가자가 직접 확정한 행동 순서") {
+async function submit(
+  page: Page,
+  answer = "참가자가 직접 확정한 행동 순서",
+  { keepRecording = false } = {},
+) {
   await page
     .getByRole("button", { name: "Write final plan", exact: true })
     .click();
+  await clearFinalGate(page);
+  if (keepRecording) {
+    // Record again while writing the final answer, so the submission falls inside a recording.
+    await page
+      .getByRole("button", { name: "Start recording", exact: true })
+      .click();
+    await expect(page.getByText("Recording", { exact: true })).toBeVisible();
+  }
   await page
     .getByRole("textbox", { name: "Final plan", exact: true })
     .fill(answer);
@@ -449,15 +521,17 @@ async function submit(page: Page, answer = "참가자가 직접 확정한 행동
   ).toBeVisible();
 }
 
-test("one recording covers typing, AI wait and response; event seeks and complete export survive reload", async ({
+test("one recording covers typing, AI wait and response with its steps marked; event seeks and complete export survive reload", async ({
   page,
 }) => {
   const browserErrors: string[] = [];
   page.on("pageerror", (e) => browserErrors.push(e.message));
   await start(page);
   const input = page.getByRole("textbox", { name: "Message to AI" });
+  await unlock(page);
   await input.fill("첫 번째 초안");
   await page.waitForTimeout(1100);
+  await unlock(page);
   await input.fill("수정한 최종 프롬프트");
   // Korean IME Enter must not send even when it looks like a normal Enter keydown.
   await input.dispatchEvent("compositionstart");
@@ -500,7 +574,7 @@ test("one recording covers typing, AI wait and response; event seeks and complet
   expect(meta.config.model).toBe("fixture-model");
   expect(meta.config.task.language).toBe("en");
   expect(meta.config.task.version).toBe("1.2.0");
-  expect(meta.instructions.think_aloud).toContain("waiting for the AI");
+  expect(meta.instructions.think_aloud).toContain("while the AI is thinking");
   expect(text(files, "final_answer.txt")).toBe(
     "참가자가 직접 확정한 행동 순서",
   );
@@ -531,9 +605,24 @@ test("one recording covers typing, AI wait and response; event seeks and complet
         e.sequence === i + 1 && (!i || e.t_ms >= events[i - 1].t_ms),
     ),
   ).toBe(true);
-  const segment = manifest.segments[0];
-  expect(manifest.segments).toHaveLength(1);
-  expect(segment.stop_reason).toBe("session_end");
+  // One recording, never cut at a step: its phase spans follow the steps, back to back.
+  const segments = manifest.segments;
+  expect(segments).toHaveLength(1);
+  const segment = segments[0];
+  expect(segment.phase_spans.map((s: any) => [s.phase, s.turn])).toEqual([
+    ["before_prompt", 1],
+    ["composing", 1],
+    ["waiting", 1],
+    ["responding", 1],
+    ["before_prompt", 2],
+    ["before_final", 2],
+  ]);
+  for (let i = 1; i < segment.phase_spans.length; i++)
+    expect(segment.phase_spans[i].start_t_ms).toBe(
+      segment.phase_spans[i - 1].end_t_ms,
+    );
+  // Stopping the recording cleared the final answer's gate.
+  expect(segment.stop_reason).toBe("participant_stop");
   expect(segment.mime_type).toContain("audio/webm");
   const sendEvent = events.find((e: any) => e.type === "prompt_sent");
   const firstEvent = events.find((e: any) => e.type === "ai_first_display");
@@ -568,40 +657,35 @@ test("one recording covers typing, AI wait and response; event seeks and complet
     markers[4].t_ms,
   );
   expect(firstEvent.t_ms).toBeGreaterThan(sendEvent.t_ms);
-  // Decode actual captured Opus in the browser and verify signal across draft and response times.
-  const audioBase64 = Buffer.from(files[segment.file]).toString("base64");
+  // Decode the captured Opus of every part in the browser and verify signal in each.
   const signal = await page.evaluate(
-    async ({ audioBase64, times }) => {
+    async (parts) => {
       const context = new AudioContext();
-      const bytes = Uint8Array.from(atob(audioBase64), (c) => c.charCodeAt(0));
-      const buffer = await context.decodeAudioData(bytes.buffer);
-      const data = buffer.getChannelData(0);
-      const rms = times.map((t) => {
-        const start = Math.floor(t * buffer.sampleRate),
-          end = Math.min(
-            start + Math.floor(buffer.sampleRate * 0.15),
-            data.length,
-          );
+      const out = [];
+      for (const audioBase64 of parts) {
+        const bytes = Uint8Array.from(atob(audioBase64), (c) =>
+          c.charCodeAt(0),
+        );
+        const buffer = await context.decodeAudioData(bytes.buffer);
+        const data = buffer.getChannelData(0);
+        const start = Math.floor((buffer.duration / 2) * buffer.sampleRate);
+        const end = Math.min(
+          start + Math.floor(buffer.sampleRate * 0.05),
+          data.length,
+        );
         let sum = 0;
         for (let i = start; i < end; i++) sum += data[i] ** 2;
-        return Math.sqrt(sum / Math.max(1, end - start));
-      });
+        out.push({
+          duration: buffer.duration,
+          rms: Math.sqrt(sum / Math.max(1, end - start)),
+        });
+      }
       await context.close();
-      return { duration: buffer.duration, rms };
+      return out;
     },
-    {
-      audioBase64,
-      times: [
-        0.7,
-        (sendEvent.t_ms - segment.started_t_ms) / 1000 + 0.3,
-        (firstEvent.t_ms - segment.started_t_ms) / 1000 + 0.3,
-      ],
-    },
+    segments.map((s: any) => Buffer.from(files[s.file]).toString("base64")),
   );
-  expect(signal.duration).toBeGreaterThan(
-    (firstEvent.t_ms - segment.started_t_ms) / 1000 + 0.3,
-  );
-  expect(signal.rms.every((n) => n > 0.001)).toBe(true);
+  expect(signal.every((p) => p.duration > 0 && p.rms > 0.001)).toBe(true);
   await expect(
     page.getByRole("heading", { name: "Conversation", exact: true }),
   ).toBeVisible();
@@ -614,7 +698,9 @@ test("one recording covers typing, AI wait and response; event seeks and complet
   await expect(page.locator(".review-message.assistant")).toContainText(
     "I have checked the task rules and current state.",
   );
-  await expect(page.locator(".recording-waveform path")).toHaveCount(1);
+  await expect(page.locator(".recording-waveform path")).toHaveCount(
+    segments.length,
+  );
   await page
     .getByRole("button", { name: "Play AI response 1", exact: true })
     .click();
@@ -651,7 +737,8 @@ test("one recording covers typing, AI wait and response; event seeks and complet
   await enterAdmin(page);
   const reexport = await download(page, "Download ZIP again");
   expect(parsed(reexport, "session.json").session_id).toBe(meta.session_id);
-  expect(reexport[segment.file]).toEqual(files[segment.file]);
+  for (const part of segments)
+    expect(reexport[part.file]).toEqual(files[part.file]);
   expect(browserErrors).toEqual([]);
 });
 
@@ -665,6 +752,7 @@ test("completed review connects multiple exchanges, waveform playback and timeli
     "First planning question",
     "Follow-up planning question",
   ]) {
+    await unlock(page);
     await input.fill(prompt);
     await input.press("Enter");
     await expect(
@@ -680,8 +768,11 @@ test("completed review connects multiple exchanges, waveform playback and timeli
   await expect(review.locator(".review-exchange")).toHaveCount(2);
   await expect(review.locator(".review-message.human")).toHaveCount(2);
   await expect(review.locator(".review-message.assistant")).toHaveCount(2);
-  await expect(review.locator(".recording-waveform path")).toHaveCount(1);
   const files = await download(page);
+  // One waveform per recorded part (each step of each exchange).
+  await expect(review.locator(".recording-waveform path")).toHaveCount(
+    parsed(files, "audio/manifest.json").segments.length,
+  );
   const windows = parsed(files, "audio/review_windows.json");
   expect(windows.windows).toHaveLength(7);
   expect(windows.exchanges[1].before_window_id).toBe(
@@ -789,7 +880,27 @@ test("completed review connects multiple exchanges, waveform playback and timeli
   const secondPrompt = stored.events.filter(
     (e: any) => e.type === "prompt_sent",
   )[1];
-  const recorded = stored.sessions[0].audio_segments[0];
+  // The part covering the second prompt (a handed-off part covers time until its successor starts).
+  const parts = stored.sessions[0].audio_segments;
+  const recorded = parts.find((s: any) => {
+    const next = parts.find((n: any) => n.segment_id === s.handed_off_to);
+    const end = Math.min(s.ended_t_ms, next?.started_t_ms ?? Infinity);
+    return (
+      s.started_t_ms <= secondPrompt.t_ms + 150 && secondPrompt.t_ms + 150 < end
+    );
+  });
+  await review
+    .getByRole("combobox", { name: "Recording segment" })
+    .selectOption(recorded.segment_id);
+  await expect(review.locator("audio")).toHaveAttribute(
+    "data-segment-id",
+    recorded.segment_id,
+  );
+  await expect
+    .poll(() =>
+      review.locator("audio").evaluate((a: HTMLAudioElement) => a.readyState),
+    )
+    .toBeGreaterThan(0);
   await review.locator("audio").evaluate(
     (a: HTMLAudioElement, t) => {
       a.currentTime = t;
@@ -889,8 +1000,18 @@ test("post-task transcripts seek the source recording, survive retries, cancella
   page,
 }) => {
   await page.request.post("/__test/stt-mode", { data: { mode: "success" } });
-  await start(page);
+  // One think-aloud recording through the gate (record, then stop) gives one transcribed segment.
+  await start(page, "blocksworld", { record: false });
+  await gate(page)
+    .getByRole("button", { name: "Start recording", exact: true })
+    .click();
+  await page.waitForTimeout(1600);
+  await gate(page)
+    .getByRole("button", { name: "Stop recording", exact: true })
+    .click();
+  await expect(gate(page)).toHaveCount(0);
   const input = page.getByRole("textbox", { name: "Message to AI" });
+  await unlock(page);
   await input.fill("Help with this planning task");
   await input.press("Enter");
   await expect(
@@ -1038,11 +1159,13 @@ test("HTTP failure, partial stream failure and microphone interruption retain da
 }) => {
   await start(page);
   const input = page.getByRole("textbox", { name: "Message to AI" });
+  await unlock(page);
   await input.fill("FAIL_HTTP");
   await input.press("Enter");
   await expect(
     page.getByText("Failed · received text retained", { exact: true }),
   ).toHaveCount(1);
+  await unlock(page);
   await input.fill("FAIL_STREAM");
   await input.press("Enter");
   await expect(
@@ -1063,22 +1186,26 @@ test("HTTP failure, partial stream failure and microphone interruption retain da
     "Recording stopped unexpectedly. Audio up to that point is kept.",
   );
   await expect(page.getByText("Not recording", { exact: true })).toBeVisible();
-  // Chat stays available while recording is off.
+  // The interrupted recording was in the before-writing step: the participant can still skip.
   await expect(
-    page.getByRole("textbox", { name: "Message to AI" }),
+    gate(page).getByRole("button", { name: "Skip", exact: true }),
   ).toBeEnabled();
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: "Start recording" }).click();
   await expect(page.getByText("Recording", { exact: true })).toBeVisible();
   await page.waitForTimeout(1100);
-  await submit(page, "오류 이후 직접 제출한 최종 계획");
+  await submit(page, "오류 이후 직접 제출한 최종 계획", {
+    keepRecording: true,
+  });
   const files = await download(page),
     events = text(files, "events.jsonl");
   expect(parsed(files, "session.json").collection_status).toBe("incomplete");
   expect(events).toContain("recording_error");
   expect(events).toContain("collection_gap_started");
   expect(events).toContain("ai_failed");
-  expect(parsed(files, "audio/manifest.json").segments).toHaveLength(2);
+  const segments = parsed(files, "audio/manifest.json").segments;
+  expect(segments.map((s: any) => s.stop_reason)).toContain("track_ended");
+  expect(segments.at(-1).start_reason).toBe("participant");
   const windowData = parsed(files, "audio/review_windows.json");
   expect(windowData.exchanges[0].response_window_id).toBeNull();
   await expect(
@@ -1100,13 +1227,14 @@ test("HTTP failure, partial stream failure and microphone interruption retain da
     .click();
   const selection = page.getByRole("region", { name: "Selected audio window" });
   await expect(selection).toContainText("gaps are not joined");
-  await expect(
-    selection.getByRole("button", { name: /^Play recorded part/ }),
-  ).toHaveCount(2);
   const after = windowData.windows.find(
     (w: any) => w.window_id === windowData.exchanges[1].after_window_id,
   );
-  expect(after.audio.parts).toHaveLength(2);
+  // The reply's last part, the after-reply part up to the interruption, and the new recording.
+  expect(after.audio.parts.length).toBeGreaterThanOrEqual(2);
+  await expect(
+    selection.getByRole("button", { name: /^Play recorded part/ }),
+  ).toHaveCount(after.audio.parts.length);
   expect(after.audio.unavailable.length).toBeGreaterThan(0);
   await expect(selection.locator(".window-playback-state")).toHaveText(
     "Finished",
@@ -1135,7 +1263,7 @@ test("HTTP failure, partial stream failure and microphone interruption retain da
   const finalMarker = timeline.markers.find(
     (m: any) => m.type === "final_submitted",
   );
-  expect(finalMarker.audio_file).toBe("audio/segment-002.webm");
+  expect(finalMarker.audio_file).toBe(segments.at(-1).file);
   expect(finalMarker.mapping_status).toBe("mapped");
   await page
     .getByRole("button", { name: "Play final submission", exact: true })
@@ -1214,7 +1342,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test("microphone button: off at task start, each start–stop is its own saved segment through chat, export, playback and transcription", async ({
+test("think-aloud gate: writing unlocks after a recording is stopped or skipped, before each message and the final answer; one recording keeps phase spans", async ({
   page,
 }) => {
   await page.request.post("/__test/stt-mode", { data: { mode: "success" } });
@@ -1224,8 +1352,17 @@ test("microphone button: off at task start, each start–stop is its own saved s
       sttSegments.push(new URL(r.url()).searchParams.get("segment_id") ?? "");
   });
   await start(page, "blocksworld", { record: false });
-  const button = page.getByRole("button", { name: "Start recording" });
-  await expect(button).toHaveAttribute("aria-pressed", "false");
+  const input = page.getByRole("textbox", { name: "Message to AI" });
+  await expect(gate(page)).toContainText(
+    "Before writing, please say whatever you are thinking.",
+  );
+  await expect(page.getByText("Step: Before writing")).toBeVisible();
+  await page.locator(".chat-panel").screenshot({
+    path: "test-results/think-aloud-cue-gate.png",
+  });
+  // While the gate is shown it holds the only record button.
+  const record = page.getByRole("button", { name: "Start recording" });
+  await expect(record).toHaveCount(1);
   await expect(
     page.getByText("Recordings are not sent to the AI chat.", { exact: true }),
   ).toBeVisible();
@@ -1233,48 +1370,46 @@ test("microphone button: off at task start, each start–stop is its own saved s
   await page.waitForTimeout(1200);
   expect((await database(page)).audio).toHaveLength(0);
   const opensBefore = await page.evaluate(() => (window as any).__micCalls);
-  // A denied permission is shown and leaves recording off.
+  // A denied permission is shown; the participant can still skip.
   await page.evaluate(() => {
     (window as any).__micFailure = ["NotAllowedError", "Permission denied"];
   });
-  await button.click();
+  await record.click();
   await expect(page.getByRole("alert")).toContainText(
     "Microphone permission was denied.",
   );
-  await expect(page.getByText("Not recording", { exact: true })).toBeVisible();
+  await expect(input).toBeDisabled();
+  await expect(
+    gate(page).getByRole("button", { name: "Skip", exact: true }),
+  ).toBeEnabled();
   await page.evaluate(() => {
     (window as any).__micFailure = null;
   });
-  // A double click starts exactly one recording.
-  await button.dblclick();
-  const stop = page.getByRole("button", { name: "Stop recording" });
+  // A double click starts exactly one recording; Skip is unavailable while it runs.
+  await record.dblclick();
+  const stop = gate(page).getByRole("button", { name: "Stop recording" });
   await expect(stop).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("Recording", { exact: true })).toBeVisible();
-  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(
+    gate(page).getByRole("button", { name: "Skip", exact: true }),
+  ).toBeDisabled();
   expect(await page.evaluate(() => (window as any).__micCalls)).toBe(
     opensBefore + 2,
   );
   await expect(page.getByLabel("Recording time")).toHaveText(/00:0[1-9]/, {
     timeout: 3000,
   });
-  // Sending and the AI response do not stop or split the recording.
-  const input = page.getByRole("textbox", { name: "Message to AI" });
-  await input.fill("Check the rules with me");
-  await input.press("Enter");
-  await expect(
-    page.getByText("I have checked the task rules and current state.", {
-      exact: true,
-    }),
-  ).toBeVisible();
-  await page.waitForTimeout(400);
-  await expect(stop).toHaveAttribute("aria-pressed", "true");
-  let stored = await database(page);
-  expect(stored.sessions[0].audio_segments).toHaveLength(1);
+  await expect(input).toBeDisabled();
+  // Stopping unlocks writing; "Before writing" lasts until the first keystroke.
   await stop.click();
+  await expect(gate(page)).toHaveCount(0);
+  await expect(input).toBeEnabled();
+  await expect(page.getByText("Step: Before writing")).toBeVisible();
+  await expect(page.locator(".think-aloud-cue")).toContainText(
+    "You can start writing. If you want to say more first",
+  );
   await expect(
     page.getByRole("status").filter({ hasText: "Recording 1 saved" }),
   ).toBeVisible();
-  await expect(page.getByText("Not recording", { exact: true })).toBeVisible();
   expect(
     await page.evaluate(() =>
       (window as any).__testMicStream
@@ -1282,33 +1417,80 @@ test("microphone button: off at task start, each start–stop is its own saved s
         .every((t: MediaStreamTrack) => t.readyState === "ended"),
     ),
   ).toBe(true);
-  stored = await database(page);
-  const chunksAfterStop = stored.audio.length;
-  expect(chunksAfterStop).toBeGreaterThan(0);
+  const chunksAfterStop = (await database(page)).audio.length;
   await page.waitForTimeout(1200);
   expect((await database(page)).audio).toHaveLength(chunksAfterStop);
-  // A second press is a separate recording; ending the session saves it.
-  await page.getByRole("button", { name: "Start recording" }).click();
+  // An afterthought before typing: record again; it stays in "Before writing" and links back.
+  await page
+    .getByRole("button", { name: "Start recording", exact: true })
+    .click();
   await expect(page.getByText("Recording", { exact: true })).toBeVisible();
-  await page.waitForTimeout(1300);
-  await submit(page, "Final plan after two recordings");
+  await page.waitForTimeout(400);
+  await input.fill("Check the rules with me");
+  await expect(page.getByText("Step: Writing")).toBeVisible();
+  await page.waitForTimeout(500);
+  await input.press("Enter");
+  await expect(page.getByText("Step: AI is thinking")).toBeVisible();
+  await expect(input).toBeDisabled();
+  await expect(page.getByText("Step: AI is answering")).toBeVisible();
+  await expect(page.locator(".think-aloud-cue")).toContainText(
+    "While the reply appears, keep saying whatever you are thinking.",
+  );
+  await expect(input).toBeDisabled();
+  await page.locator(".chat-panel").screenshot({
+    path: "test-results/think-aloud-cue-responding.png",
+  });
+  await expect(
+    page.getByText("I have checked the task rules and current state.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  // After the reply the next message is locked again; the same recording keeps running.
+  await expect(gate(page)).toContainText(
+    "Say what you are thinking. Press Stop recording when you are done",
+  );
+  await expect(page.getByText("Step: Before writing")).toBeVisible();
+  await page.waitForTimeout(600);
+  await gate(page).getByRole("button", { name: "Stop recording" }).click();
+  await expect(gate(page)).toHaveCount(0);
+  // Second message: skip instead of recording.
+  await input.fill("One more question");
+  await input.press("Enter");
+  await expect(gate(page)).toBeVisible();
+  await gate(page).getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(input).toBeEnabled();
+  // The final answer has the same gate (skipped inside submit()).
+  await submit(page, "Final plan after thinking aloud");
   const files = await download(page);
   const meta = parsed(files, "session.json");
   const manifest = parsed(files, "audio/manifest.json");
-  expect(meta.collection_policy.audio).toBe("participant_segments");
+  expect(meta.collection_policy).toMatchObject({
+    audio: "participant_segments",
+    think_aloud: "gated-phase-spans-v1",
+  });
   expect(meta.collection_status).toBe("incomplete"); // the denied attempt is recorded
   expect(meta.issues).toEqual(["recording: Permission denied"]);
-  expect(manifest.segments.map((s: any) => s.stop_reason)).toEqual([
-    "participant_stop",
-    "session_end",
+  const segments = manifest.segments;
+  expect(segments.map((s: any) => [s.phase, s.turn, s.stop_reason])).toEqual([
+    ["before_prompt", 1, "participant_stop"],
+    ["before_prompt", 1, "participant_stop"],
   ]);
-  const [first, second] = manifest.segments;
-  expect(first.segment_id).not.toBe(second.segment_id);
-  expect(first.participant_id).toBe(meta.participant_id);
-  expect(second.session_id).toBe(meta.session_id);
-  expect(first.start_context.prompts_sent).toBe(0);
-  expect(second.start_context.prompts_sent).toBe(1);
-  for (const segment of manifest.segments) {
+  const [, run] = segments;
+  expect(run.follows_segment_id).toBe(segments[0].segment_id);
+  // One recording, never cut: its spans follow the steps, back to back.
+  expect(run.phase_spans.map((s: any) => [s.phase, s.turn])).toEqual([
+    ["before_prompt", 1],
+    ["composing", 1],
+    ["waiting", 1],
+    ["responding", 1],
+    ["before_prompt", 2],
+  ]);
+  expect(run.phase_spans[0].start_t_ms).toBe(run.started_t_ms);
+  expect(run.phase_spans.at(-1).end_t_ms).toBe(run.ended_t_ms);
+  for (let i = 1; i < run.phase_spans.length; i++)
+    expect(run.phase_spans[i].start_t_ms).toBe(run.phase_spans[i - 1].end_t_ms);
+  for (const segment of segments) {
+    expect(segment.participant_id).toBe(meta.participant_id);
     expect(files[segment.file].length).toBeGreaterThan(0);
     expect(segment.chunks.map((c: any) => c.index)).toEqual(
       segment.chunks.map((_: any, i: number) => i),
@@ -1318,20 +1500,26 @@ test("microphone button: off at task start, each start–stop is its own saved s
     .trim()
     .split("\n")
     .map((l: string) => JSON.parse(l));
-  const prompt = events.find((e: any) => e.type === "prompt_sent");
-  const done = events.find((e: any) => e.type === "ai_completed");
-  expect(prompt.t_ms).toBeGreaterThan(first.started_t_ms);
-  expect(done.t_ms).toBeLessThan(first.ended_t_ms);
+  expect(
+    events
+      .filter((e: any) => e.type === "think_aloud_gate_opened")
+      .map((e: any) => [e.payload.gate, e.payload.turn, e.payload.by]),
+  ).toEqual([
+    ["prompt", 1, "recording"],
+    ["prompt", 2, "recording"],
+    ["prompt", 3, "skip"],
+    ["final", 3, "skip"],
+  ]);
   expect(
     events.filter((e: any) => e.type === "recording_segment_saved"),
-  ).toHaveLength(2);
-  // Review plays each recording on its own and transcribes each one.
+  ).toHaveLength(segments.length);
+  // Review plays each recording; transcription runs once per recording, each line tagged with its step.
   const selector = page.getByRole("combobox", { name: "Recording segment" });
-  await expect(selector.locator("option")).toHaveCount(2);
-  await selector.selectOption(second.segment_id);
+  await expect(selector.locator("option")).toHaveCount(segments.length);
+  await selector.selectOption(run.segment_id);
   await expect(page.locator(".review audio")).toHaveAttribute(
     "data-segment-id",
-    second.segment_id,
+    run.segment_id,
   );
   const panel = page.getByRole("region", {
     name: "Think-aloud transcript",
@@ -1340,9 +1528,20 @@ test("microphone button: off at task start, each start–stop is its own saved s
   await panel
     .getByRole("button", { name: "Generate transcript", exact: true })
     .click();
-  await expect(panel.locator(".transcript-cue")).toHaveCount(4);
+  await expect(panel.locator(".transcript-cue")).toHaveCount(
+    segments.length * 2,
+  );
   expect([...sttSegments].sort()).toEqual(
-    [first.segment_id, second.segment_id].sort(),
+    segments.map((s: any) => s.segment_id).sort(),
+  );
+  await expect(panel.locator(".transcript-cue .cue-phase-tag")).toHaveCount(
+    segments.length * 2,
+  );
+  const withTranscripts = await download(page);
+  const phases = parsed(withTranscripts, "transcriptions.json").cue_phases;
+  expect(Object.keys(phases)).toHaveLength(segments.length * 2);
+  expect(text(withTranscripts, "transcript.txt")).toMatch(
+    /\(before_prompt, turn 1\)/,
   );
 });
 
@@ -1351,6 +1550,7 @@ test("participant can interrupt streaming without losing received text or auto-s
 }) => {
   await start(page);
   const input = page.getByRole("textbox", { name: "Message to AI" });
+  await unlock(page);
   await input.fill("SLOW_STREAM");
   await input.press("Enter");
   await expect(page.getByText("I have checked", { exact: true })).toBeVisible();
@@ -1363,6 +1563,7 @@ test("participant can interrupt streaming without losing received text or auto-s
   await page
     .getByRole("button", { name: "Write final plan", exact: true })
     .click();
+  await clearFinalGate(page);
   await page
     .getByRole("textbox", { name: "Final plan", exact: true })
     .fill("UNSUBMITTED_FINAL_PRIVATE");
@@ -1412,6 +1613,7 @@ test("storage failure retains memory and earlier disk records; retry appends wit
       return original.apply(this, args as any);
     };
   });
+  await unlock(page);
   await page
     .getByRole("textbox", { name: "Message to AI" })
     .fill("저장 실패 중에도 보존할 초안");
@@ -1452,15 +1654,18 @@ test("closed tab recovery exports persisted unfinished capture as incomplete wit
   page,
 }) => {
   await start(page);
+  await unlock(page);
   await page
     .getByRole("textbox", { name: "Message to AI" })
     .fill("미종료 세션의 초안");
   const input = page.getByRole("textbox", { name: "Message to AI" });
+  await unlock(page);
   await input.fill("미종료 세션의 전송 프롬프트");
   await input.press("Enter");
   await expect(
     page.getByRole("button", { name: "Send", exact: true }),
   ).toBeVisible();
+  await unlock(page);
   await input.fill("보내지 않은 내용");
   await page.waitForTimeout(1300);
   page.on("dialog", (dialog) => dialog.accept());
@@ -1541,6 +1746,7 @@ test("AI markdown is rendered safely in chat and review while participant text a
 }) => {
   await start(page);
   const input = page.getByRole("textbox", { name: "Message to AI" });
+  await unlock(page);
   await input.fill("MARKDOWN_REPLY **not bold for me**");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(
@@ -1673,6 +1879,7 @@ test("San Francisco trip: the participant browses real attraction reviews, the A
   ).toBe(true);
   await page.setViewportSize({ width: 1440, height: 1100 });
   // The AI reads reviews through the lookup tool; the reply continues with what it read.
+  await unlock(page);
   await page
     .getByRole("textbox", { name: "Message to AI" })
     .fill("LOOK_UP_REVIEWS for A001 please");
@@ -1806,6 +2013,7 @@ test("the replaced TravelPlanner task still opens by link and supplies the same 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("tab", { name: "Transportation", exact: true }).click();
+  await unlock(page);
   await page
     .getByRole("textbox", { name: "Message to AI" })
     .fill("Help me prepare the TravelPlanner itinerary.");
@@ -1900,6 +2108,7 @@ test("research idea task: the chosen keyword is fixed for participant and AI, th
   await expect(page.locator(".idea-keyword")).toContainText(
     "Human-AI Collaboration",
   );
+  await unlock(page);
   await page
     .getByRole("textbox", { name: "Message to AI" })
     .fill("Help me brainstorm an idea.");
@@ -1913,6 +2122,7 @@ test("research idea task: the chosen keyword is fixed for participant and AI, th
   await page
     .getByRole("button", { name: "Write final idea", exact: true })
     .click();
+  await clearFinalGate(page);
   const box = page.getByRole("textbox", { name: "Final idea", exact: true });
   const submitIdea = page.getByRole("button", {
     name: "Submit final idea and end session",

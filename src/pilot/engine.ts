@@ -11,6 +11,7 @@ import type {
   AudioSegment,
   MicrophoneErrorKind,
   RecordingContext,
+  ThinkAloudPhase,
   Configuration,
   DraftField,
   Gap,
@@ -91,6 +92,25 @@ export class SessionEngine {
   private awaitingRecorderStart = false;
   private stopping: Promise<void> | null = null;
   private saving: Promise<void> | null = null;
+  /** Think-aloud phase now (see ThinkAloudPhase); a running recording records it as phase spans. */
+  phase: ThinkAloudPhase = "before_prompt";
+  /** 1-based number of the message the participant is about to write. */
+  turn = 1;
+  private phaseTurn = 1;
+  /** Chat message box: locked before each message until a recording is stopped or the step skipped. */
+  gateOpen = false;
+  /** Final answer area: the same gate, once, before writing the final answer. */
+  finalGateOpen = false;
+  /** The final answer area is open; chat writing is closed meanwhile. */
+  finalOpen = false;
+  private chatPhase: Extract<
+    ThinkAloudPhase,
+    "before_prompt" | "composing" | "waiting" | "responding"
+  > = "before_prompt";
+  private finalPhase: Extract<
+    ThinkAloudPhase,
+    "before_final" | "final_writing"
+  > = "before_final";
   /** Most recent recording, for the save indicator. */
   segmentStatus: SegmentStatus | null = null;
   /** Last recording failure to show to the participant; cleared on the next start. */
@@ -118,6 +138,7 @@ export class SessionEngine {
         version: "draft-moments-v1",
         draft_capture: true,
         audio: "participant_segments",
+        think_aloud: "gated-phase-spans-v1",
         timing: "client-observed",
       },
       clock: {
@@ -229,6 +250,26 @@ export class SessionEngine {
    */
   draft(field: DraftField, text: string) {
     if (!this.collecting) return;
+    // "Before writing" lasts until the first keystroke, so a recording made after an accidental
+    // stop (or an afterthought) before typing still belongs to it.
+    if (text) {
+      if (
+        field === "prompt" &&
+        this.chatPhase === "before_prompt" &&
+        this.gateOpen
+      ) {
+        this.chatPhase = "composing";
+        this.updatePhase();
+      }
+      if (
+        field === "final_answer" &&
+        this.finalPhase === "before_final" &&
+        this.finalGateOpen
+      ) {
+        this.finalPhase = "final_writing";
+        this.updatePhase();
+      }
+    }
     const d = this.drafts[field];
     if (text === d.current) return;
     if (!d.current && text) {
@@ -265,7 +306,12 @@ export class SessionEngine {
   }
   /** The final answer area was opened or closed. */
   finalPanel(open: boolean) {
-    if (this.collecting) this.log("final_panel_toggled", { open });
+    if (!this.collecting) return;
+    this.finalOpen = open;
+    this.log("final_panel_toggled", { open });
+    if (open && !this.finalGateOpen)
+      this.log("think_aloud_gate_locked", { gate: "final", turn: this.turn });
+    this.updatePhase();
   }
   private resetDraft(field: DraftField) {
     this.drafts[field] = { current: "", logged: "" };
@@ -288,7 +334,75 @@ export class SessionEngine {
       task_version: this.session.config.task.version,
       recording: false,
     });
+    this.log("think_aloud_phase", { phase: this.phase, turn: this.turn });
+    this.log("think_aloud_gate_locked", { gate: "prompt", turn: this.turn });
     this.listen();
+  }
+  /** The chat box accepts text only while writing: after its gate, not while the AI answers, and not while the final answer area is open. */
+  get canWrite() {
+    return this.collecting && this.gateOpen && !this.busy && !this.finalOpen;
+  }
+  get canWriteFinal() {
+    return this.collecting && this.finalOpen && this.finalGateOpen;
+  }
+  /** The gate the participant must clear now by stopping a recording or skipping, if any. */
+  get gate(): "prompt" | "final" | null {
+    if (!this.collecting || this.busy) return null;
+    if (this.finalOpen) return this.finalGateOpen ? null : "final";
+    return this.gateOpen ? null : "prompt";
+  }
+  get inputLocked() {
+    return this.gate !== null;
+  }
+  /** Skip thinking aloud at the current gate. Not available while a recording is running. */
+  skipThinkAloud() {
+    const gate = this.gate;
+    if (!gate || this.recording || this.recordingPromise) return;
+    this.log("think_aloud_skipped", {
+      gate,
+      phase: this.phase,
+      turn: this.turn,
+    });
+    this.openGate(gate, "skip");
+  }
+  private openGate(
+    gate: "prompt" | "final",
+    by: "recording" | "skip",
+    segmentId?: string,
+  ) {
+    if (gate === "final") this.finalGateOpen = true;
+    else this.gateOpen = true;
+    this.log("think_aloud_gate_opened", {
+      gate,
+      turn: this.turn,
+      by,
+      segment_id: segmentId ?? null,
+    });
+    this.changed();
+  }
+  /**
+   * Recomputes the phase. Recordings are never cut at a phase change: the running recording
+   * closes its current phase span and opens the next one at this exact moment.
+   */
+  private updatePhase() {
+    if (!this.collecting) return;
+    const phase =
+      this.busy || !this.finalOpen ? this.chatPhase : this.finalPhase;
+    if (phase === this.phase && this.turn === this.phaseTurn) return;
+    this.phase = phase;
+    this.phaseTurn = this.turn;
+    const segment = this.recording ? this.currentSegment : null;
+    const at = this.log("think_aloud_phase", {
+      phase,
+      turn: this.turn,
+      recording_segment_id: segment?.segment_id ?? null,
+    }).t_ms;
+    const spans = segment?.phase_spans;
+    if (spans?.length) {
+      spans[spans.length - 1].end_t_ms = at;
+      spans.push({ phase, turn: this.turn, start_t_ms: at });
+    }
+    this.changed();
   }
   /** A recording is being started (microphone opening) or stopped (final chunk and save pending). */
   get recordingStarting() {
@@ -402,6 +516,15 @@ export class SessionEngine {
         this.saving = this.persistSegment(segment, "uncertain");
       }
       await this.saving;
+      // Stopping a recording during a before-writing step unlocks writing (saved or not:
+      // unsaved audio stays in this tab and the storage error is shown separately).
+      const gate = this.gate;
+      if (
+        reason === "participant_stop" &&
+        ((gate === "prompt" && this.phase === "before_prompt") ||
+          (gate === "final" && this.phase === "before_final"))
+      )
+        this.openGate(gate, "recording", segment.segment_id);
     })().finally(() => {
       this.stopping = null;
       this.changed();
@@ -471,6 +594,16 @@ export class SessionEngine {
       participant_id: this.session.participant_id,
       number: this.session.audio_segments.length + 1,
       start_reason: "participant",
+      phase: this.phase,
+      turn: this.turn,
+      // Recording again in the same step (e.g. after an accidental stop) links to the previous one.
+      ...(() => {
+        const previous = this.session.audio_segments.at(-1);
+        const last = previous?.phase_spans?.at(-1);
+        return previous && last?.phase === this.phase && last.turn === this.turn
+          ? { follows_segment_id: previous.segment_id }
+          : {};
+      })(),
       start_requested_t_ms: requestedTMs,
       start_call_t_ms: this.now(),
       started_t_ms: this.now(),
@@ -535,6 +668,9 @@ export class SessionEngine {
       if (!started) return;
       segment.ended_t_ms = this.now();
       segment.stop_reason = stopReason;
+      const lastSpan = segment.phase_spans?.at(-1);
+      if (lastSpan && lastSpan.end_t_ms === undefined)
+        lastSpan.end_t_ms = segment.ended_t_ms;
       if (this.currentSegment === segment) {
         this.recording = false;
         this.currentStop = null;
@@ -606,6 +742,13 @@ export class SessionEngine {
         rejectStart = undefined;
         started = true;
         segment.started_t_ms = this.now();
+        segment.phase_spans = [
+          {
+            phase: this.phase,
+            turn: this.turn,
+            start_t_ms: segment.started_t_ms,
+          },
+        ];
         segment.mime_type = recorder.mimeType;
         this.session.audio_segments.push(segment);
         this.currentSegment = segment;
@@ -632,7 +775,8 @@ export class SessionEngine {
       this.busy ||
       this.ending ||
       this.session.status !== "active" ||
-      this.journal.blocked
+      this.journal.blocked ||
+      !this.gateOpen
     )
       return;
     const requestId = id(),
@@ -645,7 +789,10 @@ export class SessionEngine {
       message_id: userId,
       request_id: requestId,
       text,
+      turn: this.turn,
     });
+    this.chatPhase = "waiting";
+    this.updatePhase();
     const history = this.messages
       .filter((m) => m.role === "user" || m.content)
       .map((m) => ({ role: m.role, content: m.content }));
@@ -725,6 +872,8 @@ export class SessionEngine {
           });
           if (first) {
             first = false;
+            this.chatPhase = "responding";
+            this.updatePhase();
             this.log("ai_first_text_received", {
               ...ids,
               source_event_id: received.event_id,
@@ -798,6 +947,17 @@ export class SessionEngine {
       this.busy = false;
       this.controller = null;
       this.requestIds = null;
+      // The reply has ended (or failed): the next turn starts locked, before writing.
+      if (this.collecting) {
+        this.turn++;
+        this.gateOpen = false;
+        this.chatPhase = "before_prompt";
+        this.updatePhase();
+        this.log("think_aloud_gate_locked", {
+          gate: "prompt",
+          turn: this.turn,
+        });
+      }
       this.changed();
     }
   }

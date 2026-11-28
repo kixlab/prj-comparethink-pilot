@@ -126,7 +126,7 @@ test("locale fixes task, model context and the exact saved instructions together
   assert.equal(instructions.task, korean.participant_instruction);
   assert.match(
     instructions.think_aloud,
-    /마이크 버튼을 눌러 녹음을 시작하고, 다시 눌러 끝내세요.*따로 저장/,
+    /메시지와 최종 답안을 쓰기 전마다.*녹음 종료.*건너뛰기.*한 녹음으로 저장/,
   );
   assert.match(
     instructions.audio_notice,

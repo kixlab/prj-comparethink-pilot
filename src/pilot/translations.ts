@@ -2,8 +2,8 @@ import { koTaskText } from "../../tasks/localization";
 
 export type Language = "en" | "ko";
 const ko: Record<string, string> = {
-  "Task start observed by the client after the recorder starts.":
-    "녹음 시작 후 클라이언트에서 관찰한 과제 시작 시각입니다.",
+  "Task start observed by the client. Recording is off at task start and runs only between the participant's start and stop presses (older sessions: after the recorder starts).":
+    "클라이언트에서 관찰한 과제 시작 시각입니다. 과제 시작 시 녹음은 꺼져 있고, 참가자가 시작·종료 버튼을 누른 사이에만 녹음합니다(이전 세션: 녹음 시작 후).",
   "Participant submits a chat message. This is not the start of typing.":
     "참가자가 메시지를 전송한 시각입니다. 입력을 시작한 시각과 다릅니다.",
   "Client constructs the request before waiting for local persistence.":
@@ -105,8 +105,8 @@ const ko: Record<string, string> = {
   "Task and chat": "과제와 대화",
   "Think-aloud instructions": "생각 말하기 안내",
   "Submit your final plan": "최종 계획 제출",
-  "Press the microphone button whenever you want to think aloud, and press it again to stop. Each recording is saved separately. While recording, say what you are thinking as naturally as possible; you can keep typing, waiting for the AI, and reading its responses. There is no required number of messages, recordings, or speaking order.":
-    "생각을 말하고 싶을 때 마이크 버튼을 눌러 녹음을 시작하고, 다시 눌러 끝내세요. 녹음은 한 번씩 따로 저장됩니다. 녹음하는 동안 떠오르는 생각을 가능한 한 자연스럽게 말해 주세요. 녹음 중에도 입력하거나 AI를 기다리거나 응답을 읽을 수 있습니다. 정해진 메시지 수, 녹음 횟수, 발화 순서는 없습니다.",
+  "Before each message and before your final answer, you are asked to think aloud first: press Start recording, say what you are thinking, then press Stop recording. You can also press Skip. The message box is closed while the AI is answering. You may record at any other time too: while writing, while the AI is thinking, and while it answers. A recording that runs across these steps stays one recording, with each step marked in it. Say what you are thinking as naturally as possible. There is no required number of messages, recordings, or speaking order.":
+    "메시지와 최종 답안을 쓰기 전마다 먼저 생각을 말하도록 안내합니다. 녹음 시작을 누르고 떠오르는 생각을 말한 뒤 녹음 종료를 누르세요. 건너뛰기를 눌러도 됩니다. AI가 답하는 동안에는 입력창이 닫힙니다. 그 밖의 때에도 녹음할 수 있습니다. 메시지를 쓰는 동안, AI가 생각하는 동안, AI가 답하는 동안에도 녹음해 주세요. 여러 단계에 걸쳐 녹음해도 한 녹음으로 저장되고, 단계가 바뀐 시점이 함께 기록됩니다. 떠오르는 생각을 가능한 한 자연스럽게 말해 주세요. 정해진 메시지 수, 녹음 횟수, 발화 순서는 없습니다.",
   "Microphone audio is recorded only between your presses of the record and stop buttons. Sent chat messages, AI responses, and your submitted final plan are collected from task start until the session ends. When you start typing in the message or final answer box, text you delete in larger chunks, pasted text, and text left unsent at the end are also saved. Research audio and transcripts are not sent to the chat AI. After the task, recordings can be transcribed using the configured local or external transcription service. The microphone test recording is not included in the session data.":
     "마이크 음성은 녹음 버튼을 눌러 시작하고 다시 눌러 끝낼 때까지만 녹음합니다. 과제 시작부터 세션 종료까지 전송한 메시지, AI 응답, 제출한 최종 계획을 수집합니다. 메시지 입력창과 최종 답안 칸에 입력을 시작한 시점, 한 번에 지운 글, 붙여넣은 글, 끝까지 보내지 않은 글도 저장합니다. 연구용 음성과 전사문은 대화 AI에 전달하지 않습니다. 과제 종료 후 설정된 로컬 또는 외부 음성 인식 서비스로 녹음을 전사할 수 있습니다. 마이크 테스트 녹음은 세션 자료에 포함되지 않습니다.",
   "The AI service is not configured. Please contact the researcher.":
@@ -466,6 +466,44 @@ const ko: Record<string, string> = {
   Gap: "누락",
   Uncertain: "불확실",
   "Reviews read by the AI": "AI가 읽은 리뷰",
+  "Record your thoughts or skip to start writing":
+    "생각을 녹음하거나 건너뛰면 입력할 수 있습니다",
+  "Think aloud before writing": "쓰기 전에 생각 말하기",
+  "Say what you are thinking. Press Stop recording when you are done to start writing.":
+    "떠오르는 생각을 말해 주세요. 다 말했으면 녹음 종료를 누르고 메시지를 쓰세요.",
+  Skip: "건너뛰기",
+  "Think aloud": "생각 말하기",
+  "Before writing, please say whatever you are thinking.":
+    "쓰기 전에, 지금 떠오르는 생각을 그대로 말해 주세요.",
+  "While writing, keep saying whatever you are thinking.":
+    "쓰는 동안에도 떠오르는 생각을 계속 말해 주세요.",
+  "While the AI is working, keep saying whatever you are thinking.":
+    "AI가 작업하는 동안에도 떠오르는 생각을 계속 말해 주세요.",
+  "While the reply appears, keep saying whatever you are thinking.":
+    "답변이 나오는 동안에도 떠오르는 생각을 계속 말해 주세요.",
+  "Press Start recording, then Stop recording to start writing. Or press Skip.":
+    "녹음 시작 → 녹음 종료를 누르면 메시지를 쓸 수 있습니다. 건너뛰기를 눌러도 됩니다.",
+  "Recording · keep talking. Each step is marked in it.":
+    "녹음 중 · 계속 말해 주세요. 단계가 바뀌는 시점은 녹음에 함께 기록됩니다.",
+  "You can start writing. If you want to say more first, press Start recording again.":
+    "이제 쓸 수 있습니다. 먼저 더 말하고 싶으면 녹음 시작을 다시 누르세요.",
+  "Before writing your final answer, please say whatever you are thinking.":
+    "최종 답안을 쓰기 전에, 지금 떠오르는 생각을 그대로 말해 주세요.",
+  "While writing your final answer, keep saying whatever you are thinking.":
+    "최종 답안을 쓰는 동안에도 떠오르는 생각을 계속 말해 주세요.",
+  "Before the final answer": "최종 답안 쓰기 전",
+  "Writing the final answer": "최종 답안 쓰는 중",
+  "Close the final answer to keep chatting":
+    "대화를 계속하려면 최종 답안 영역을 닫으세요",
+  "If you have a thought, press Start recording and say it.":
+    "떠오르는 생각이 있으면 녹음 시작을 누르고 말해 주세요.",
+  "You can write again after the AI's reply":
+    "AI의 답변이 끝나면 다시 쓸 수 있습니다",
+  "Step: {phase}": "단계: {phase}",
+  "Before writing": "쓰기 전",
+  Writing: "쓰는 중",
+  "AI is thinking": "AI 생각 중",
+  "AI is answering": "AI 답변 중",
   "Looking up attraction reviews…": "관광지 리뷰를 찾는 중…",
   "Review lookup found nothing": "리뷰를 찾지 못함",
   "Read reviews: {places}": "리뷰 확인: {places}",

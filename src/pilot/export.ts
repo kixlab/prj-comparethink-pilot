@@ -1,6 +1,11 @@
 import { zip, strToU8 } from "fflate";
 import type { Message, Snapshot, ToolCall } from "./types";
-import { audioTimeline, boundaryDefinitions, segmentAudioFile } from "./timing";
+import {
+  audioTimeline,
+  boundaryDefinitions,
+  phaseAt,
+  segmentAudioFile,
+} from "./timing";
 import { displayTranscriptions } from "./transcriptionTypes";
 import { reviewWindowManifest } from "./reviewWindows";
 export function messagesFromEvents(events: Snapshot["events"]): Message[] {
@@ -129,6 +134,18 @@ export async function buildArchive(
       display_attempt_ids: displayed.map((r) => r.attempt_id),
       unsaved_entry_ids: snapshot.unsaved_transcription_ids ?? [],
       read_error: snapshot.transcription_read_error ?? null,
+      // Derived: the think-aloud phase at each cue's start, from the recording's phase spans.
+      cue_phases: Object.fromEntries(
+        entries.flatMap((record) => {
+          const segment = session.audio_segments.find(
+            (s) => s.segment_id === record.segment_id,
+          );
+          return (record.result?.cues ?? []).flatMap((cue) => {
+            const phase = segment ? phaseAt(segment, cue.start_t_ms) : null;
+            return phase ? [[cue.cue_id, phase]] : [];
+          });
+        }),
+      ),
       note: "Post-task derived transcripts. Every attempt is retained. Speech timestamps are estimates anchored to each original recording segment. This does not change raw collection_status.",
     });
     const cues = displayed
@@ -139,10 +156,13 @@ export async function buildArchive(
         .map((record) =>
           [
             `Recording ${record.segment_id} · ${record.configuration.provider} · ${record.configuration.model}`,
-            ...(record.result?.cues ?? []).map(
-              (cue) =>
-                `[${(cue.start_t_ms / 1000).toFixed(3)}–${(cue.end_t_ms / 1000).toFixed(3)} s] ${cue.text}`,
-            ),
+            ...(record.result?.cues ?? []).map((cue) => {
+              const segment = session.audio_segments.find(
+                (s) => s.segment_id === record.segment_id,
+              );
+              const phase = segment ? phaseAt(segment, cue.start_t_ms) : null;
+              return `[${(cue.start_t_ms / 1000).toFixed(3)}–${(cue.end_t_ms / 1000).toFixed(3)} s]${phase ? ` (${phase.phase}, turn ${phase.turn})` : ""} ${cue.text}`;
+            }),
             ...(record.result?.untimed_text
               ? [`[Untimed] ${record.result.untimed_text}`]
               : []),

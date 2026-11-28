@@ -1,4 +1,4 @@
-import type { AudioSegment, Snapshot } from "./types";
+import type { AudioSegment, Session, Snapshot, ThinkAloudPhase } from "./types";
 
 export const boundaryDefinitions: Record<
   string,
@@ -70,6 +70,35 @@ export const boundaryDefinitions: Record<
   },
 };
 
+export const phaseLabels: Record<ThinkAloudPhase, string> = {
+  before_prompt: "Before writing",
+  composing: "Writing",
+  waiting: "AI is thinking",
+  responding: "AI is answering",
+  before_final: "Before the final answer",
+  final_writing: "Writing the final answer",
+};
+
+/** Whether session time t falls inside this recording. */
+export function covers(
+  session: Pick<Session, "last_t_ms">,
+  segment: AudioSegment,
+  t: number,
+) {
+  return (
+    t >= segment.started_t_ms && t <= (segment.ended_t_ms ?? session.last_t_ms)
+  );
+}
+
+/** Think-aloud phase and turn of a recording at session time t (from its phase spans). */
+export function phaseAt(segment: AudioSegment, t: number) {
+  const spans = segment.phase_spans ?? [];
+  const span =
+    spans.find((s) => t >= s.start_t_ms && t < (s.end_t_ms ?? Infinity)) ??
+    (t >= (spans.at(-1)?.start_t_ms ?? Infinity) ? spans.at(-1) : spans[0]);
+  return span ? { phase: span.phase, turn: span.turn } : null;
+}
+
 export function segmentAudioFile(segment: AudioSegment, index: number) {
   const extension = segment.mime_type.includes("mp4")
     ? "mp4"
@@ -93,10 +122,8 @@ export function audioTimeline(snapshot: Snapshot) {
   return events
     .filter((event) => Object.hasOwn(boundaryDefinitions, event.type))
     .map((event) => {
-      const segmentIndex = session.audio_segments.findIndex(
-        (segment) =>
-          event.t_ms >= segment.started_t_ms &&
-          event.t_ms <= (segment.ended_t_ms ?? session.last_t_ms),
+      const segmentIndex = session.audio_segments.findIndex((segment) =>
+        covers(session, segment, event.t_ms),
       );
       const segment = session.audio_segments[segmentIndex];
       const gaps = session.gaps.filter(

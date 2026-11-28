@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { SessionEngine, RecordingFailure, SegmentStatus } from "./engine";
 import { useI18n } from "./i18n";
+import { phaseLabels } from "./timing";
 
 const clock = (ms: number) => {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -29,7 +30,102 @@ const statusMessages: Record<SegmentStatus["status"], string> = {
   uncertain: "Recording {number} saved, but its end could not be confirmed.",
 };
 
-/** Start/stop button for participant-controlled think-aloud recordings. */
+function useRecordingLabel(engine: SessionEngine) {
+  const { t } = useI18n();
+  return engine.recordingStarting
+    ? t("Starting microphone…")
+    : engine.recordingStopping
+      ? t("Saving recording…")
+      : engine.recording
+        ? t("Stop recording")
+        : t("Start recording");
+}
+
+// Neutral think-aloud reminders (Ericsson & Simon): ask to keep verbalizing, never what to think about.
+const cuePrompts: Record<SessionEngine["phase"], string> = {
+  before_prompt: "Before writing, please say whatever you are thinking.",
+  composing: "While writing, keep saying whatever you are thinking.",
+  waiting: "While the AI is working, keep saying whatever you are thinking.",
+  responding: "While the reply appears, keep saying whatever you are thinking.",
+  before_final:
+    "Before writing your final answer, please say whatever you are thinking.",
+  final_writing:
+    "While writing your final answer, keep saying whatever you are thinking.",
+};
+
+/**
+ * One large cue above the message box for the current step, with the only record button. It
+ * flashes when the step changes. Before writing it is a gate: record (start, then stop) or skip.
+ */
+export function ThinkAloudCue({ engine }: { engine: SessionEngine }) {
+  const { t } = useI18n();
+  const label = useRecordingLabel(engine);
+  const recording = engine.recording;
+  const gate = engine.inputLocked;
+  const prompt = cuePrompts[engine.phase];
+  return (
+    <div className="think-aloud-cue-live" aria-live="polite" aria-atomic="true">
+      <div
+        // Remounting on each step restarts the highlight animation.
+        key={`${engine.turn}-${engine.phase}`}
+        className={`think-aloud-cue phase-${engine.phase}${gate ? " gate" : ""}${recording ? " recording" : ""}`}
+        role="group"
+        aria-label={gate ? t("Think aloud before writing") : t("Think aloud")}
+      >
+        <p className="cue-step">
+          {t("Step: {phase}", { phase: t(phaseLabels[engine.phase]) })}
+        </p>
+        <p className="cue-prompt">{t(prompt)}</p>
+        <p className="cue-help">
+          {gate
+            ? recording
+              ? t(
+                  "Say what you are thinking. Press Stop recording when you are done to start writing.",
+                )
+              : t(
+                  "Press Start recording, then Stop recording to start writing. Or press Skip.",
+                )
+            : recording
+              ? t("Recording · keep talking. Each step is marked in it.")
+              : engine.phase === "before_prompt" ||
+                  engine.phase === "before_final"
+                ? t(
+                    "You can start writing. If you want to say more first, press Start recording again.",
+                  )
+                : t("If you have a thought, press Start recording and say it.")}
+        </p>
+        <div className="gate-actions">
+          <button
+            type="button"
+            className={`record-button ${recording ? "live" : ""}`}
+            aria-pressed={recording}
+            disabled={
+              engine.recordingStarting ||
+              engine.recordingStopping ||
+              engine.ending
+            }
+            onClick={() => void engine.toggleRecording()}
+          >
+            <span className={`record-dot ${recording ? "live" : ""}`} />
+            {label}
+          </button>
+          {gate && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={recording || engine.recordingStarting}
+              onClick={() => engine.skipThinkAloud()}
+            >
+              {t("Skip")}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Recording state for the session bar; the record button is in the think-aloud cue. */
 export default function RecordingControl({
   engine,
 }: {
@@ -43,29 +139,10 @@ export default function RecordingControl({
     const timer = setInterval(() => tick((v) => v + 1), 250);
     return () => clearInterval(timer);
   }, [recording]);
-  const starting = engine.recordingStarting;
-  const stopping = engine.recordingStopping;
   const status = engine.segmentStatus;
   const failure = engine.recordingFailure;
-  const label = starting
-    ? t("Starting microphone…")
-    : stopping
-      ? t("Saving recording…")
-      : recording
-        ? t("Stop recording")
-        : t("Start recording");
   return (
     <div className="recording-control">
-      <button
-        type="button"
-        className={`record-button ${recording ? "live" : ""}`}
-        aria-pressed={recording}
-        disabled={starting || stopping || engine.ending}
-        onClick={() => void engine.toggleRecording()}
-      >
-        <span className={`record-dot ${recording ? "live" : ""}`} />
-        {label}
-      </button>
       <span className="recording-state" aria-live="polite">
         <strong>{recording ? t("Recording") : t("Not recording")}</strong>
         {recording && (
