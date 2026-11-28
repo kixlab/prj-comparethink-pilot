@@ -117,7 +117,7 @@ node scripts/importPlanbench.mjs /tmp/planbench.json 9bd247838ec314f048f6a37a147
 - 화면: 관광지 탭에서 이름·분류·설명 검색, 평점·Google 리뷰 수 정렬, 장소별 상세 정보와 리뷰 원문 펼치기. 리뷰는 한국어 화면에서도 번역하지 않습니다.
 - 계획 규칙: 직접 가는 여행처럼 계획, 정답 일정 없음, 고정 자료 사용, 관광지 리뷰는 2021년까지의 과거 의견, 총비용은 TravelPlanner 공식 평가(`get_total_cost()`)와 같은 방식(PTS의 비용 제약과도 같음: 교통·숙박·식사), 관광지 입장료·시내 이동은 제외.
 
-**라이선스와 데이터 생성**: PTS 저장소와 Google Local 데이터셋 페이지에는 재배포를 허락하는 라이선스가 없습니다(인용 요청만 있음, 2026-11-28 확인). 이 저장소는 공개 저장소이므로 관광지 자료와 리뷰는 **Git에 넣지 않습니다**. 커밋하는 [`tasks/travelplanner-realtravel-row-18.json`](tasks/travelplanner-realtravel-row-18.json)에는 TravelPlanner 자료(CC BY 4.0)와 로컬 파일의 SHA-256만 있습니다. 서버를 실행하는 컴퓨터마다 앱 폴더에서 아래 명령을 한 번 실행해 `tasks/local/realtravel-san-francisco.json`(git-ignored)을 만드세요. 고정된 버전의 TravelPlanner·RealTravel 원본을 임시 폴더에 내려받아 관광지 파일만 만들고, 커밋된 과제의 SHA-256과 맞는지 확인합니다(Python 3, curl 필요). 파일이 없거나 해시가 다르면 이 과제만 "사용할 수 없음"으로 표시되고(`/api/config` 503) 다른 과제는 그대로 동작합니다. 자동 테스트도 이 파일이 필요합니다. 만든 뒤 서버를 다시 시작하세요.
+**라이선스와 데이터 생성**: PTS 저장소와 Google Local 데이터셋 페이지에는 재배포를 허락하는 라이선스가 없습니다(인용 요청만 있음, 2026-11-28 확인). 이 저장소는 공개 저장소이므로 관광지 자료와 리뷰는 **Git에 넣지 않습니다**. 커밋하는 [`tasks/travelplanner-realtravel-row-18.json`](tasks/travelplanner-realtravel-row-18.json)에는 TravelPlanner 자료(CC BY 4.0)와 로컬 파일의 SHA-256만 있습니다. `npm run dev`, `npm run build`, `npm test`는 시작 전에 이 파일을 자동으로 확인해 없거나 맞지 않으면 만듭니다(실패해도 경고만 내고 계속하며, 이 과제만 사용할 수 없게 됩니다). 직접 만들거나 오류를 확인하려면 앱 폴더에서 아래 명령을 실행해 `tasks/local/realtravel-san-francisco.json`(git-ignored)을 만드세요. 고정된 버전의 TravelPlanner·RealTravel 원본을 임시 폴더에 내려받아 관광지 파일만 만들고, 커밋된 과제의 SHA-256과 맞는지 확인합니다(Python 3, curl 필요). 파일이 없거나 해시가 다르면 이 과제만 "사용할 수 없음"으로 표시되고(`/api/config` 503) 다른 과제는 그대로 동작합니다. 자동 테스트도 이 파일이 필요합니다. 만든 뒤 서버를 다시 시작하세요.
 
 ```bash
 npm run data:realtravel
