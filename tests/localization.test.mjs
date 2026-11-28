@@ -59,18 +59,34 @@ test("Korean tasks retain benchmark identities, originals and all reference valu
         korean.reference_information,
         original.reference_information,
       );
-      assert.match(korean.query, /2022년 3월 13일부터 15일.*1,400달러/);
+      const realTravel = Boolean(original.attraction_data);
+      assert.match(
+        korean.query,
+        realTravel
+          ? /2022년 3월 21일부터 23일.*1,800달러/
+          : /2022년 3월 13일부터 15일.*1,400달러/,
+      );
       assert.deepEqual(
         korean.trip_details.map((d) => d.value),
-        [
-          "Washington",
-          "Myrtle Beach",
-          "2022-03-13, 2022-03-14, 2022-03-15",
-          "3일",
-          "1",
-          "$1,400",
-        ],
+        realTravel
+          ? [
+              "Seattle",
+              "San Francisco",
+              "2022-03-21, 2022-03-22, 2022-03-23",
+              "3일",
+              "1",
+              "$1,800",
+            ]
+          : [
+              "Washington",
+              "Myrtle Beach",
+              "2022-03-13, 2022-03-14, 2022-03-15",
+              "3일",
+              "1",
+              "$1,400",
+            ],
       );
+      assert.deepEqual(korean.attraction_reviews, original.attraction_reviews);
       assert.equal(
         korean.planning_rules.length,
         original.planning_rules.length,
@@ -110,11 +126,15 @@ test("locale fixes task, model context and the exact saved instructions together
   assert.equal(instructions.task, korean.participant_instruction);
   assert.match(
     instructions.think_aloud,
-    /입력할 때, AI를 기다릴 때, 응답을 읽을 때/,
+    /메시지와 최종 답안을 쓰기 전마다.*녹음 종료.*건너뛰기.*한 녹음으로 저장/,
   );
   assert.match(
     instructions.audio_notice,
     /음성과 전사문은 대화 AI에 전달하지 않습니다/,
+  );
+  assert.match(
+    instructions.audio_notice,
+    /녹음 버튼을 눌러 시작하고 다시 눌러 끝낼 때까지만 녹음/,
   );
   assert.equal(
     instructionsForTask(original).task,

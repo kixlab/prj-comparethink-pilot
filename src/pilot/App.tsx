@@ -13,6 +13,7 @@ import IdeaTaskPanel from "./IdeaTaskPanel";
 import MarkdownText from "./MarkdownText";
 import { SessionEngine } from "./engine";
 import SessionReview from "./SessionReview";
+import RecordingControl, { ThinkAloudCue } from "./RecordingControl";
 import { useI18n } from "./i18n";
 import { ACCESS_LINK_ERROR, apiFetch } from "./access";
 import {
@@ -44,10 +45,17 @@ const seconds = (ms: number) =>
     .padStart(2, "0")}:${Math.floor((ms / 1000) % 60)
     .toString()
     .padStart(2, "0")}`;
-function TaskPanel({ config }: { config: Configuration }) {
+function TaskPanel({
+  config,
+  onView,
+}: {
+  config: Configuration;
+  onView?: (view: Record<string, unknown>) => void;
+}) {
   const { t } = useI18n();
   const task = config.task;
-  if (task.kind === "travelplanner") return <TravelTaskPanel task={task} />;
+  if (task.kind === "travelplanner")
+    return <TravelTaskPanel task={task} onView={onView} />;
   if (task.kind === "liveidea") return <IdeaTaskPanel task={task} />;
   return (
     <aside className="task-panel">
@@ -164,6 +172,23 @@ function ChatMessage({
           ))}
         </ul>
       ) : null}
+      {message.tool_calls?.length ? (
+        <ul className="web-searches" aria-label={t("Reviews read by the AI")}>
+          {message.tool_calls.map((call) => (
+            <li key={call.call_id}>
+              {call.done_t_ms === undefined
+                ? t("Looking up attraction reviews…")
+                : call.error || !call.result?.found.length
+                  ? t("Review lookup found nothing")
+                  : t("Read reviews: {places}", {
+                      places: call.result.found
+                        .map((f) => `${f.name} (${f.reviews})`)
+                        .join(", "),
+                    })}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <div
         className={`message-text${message.role === "assistant" && message.content ? " rendered" : ""}`}
       >
@@ -263,7 +288,6 @@ export default function App() {
   const [prompt, setPrompt] = useState("");
   const [finalAnswer, setFinalAnswer] = useState("");
   const [showFinal, setShowFinal] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
   const [saved, setSaved] = useState<Session[]>([]);
   const [review, setReview] = useState<Snapshot | null>(null);
   const testRecorder = useRef<MediaRecorder | null>(null);
@@ -274,12 +298,18 @@ export default function App() {
   const selectedOption = catalog?.tasks.find(
     (task) => task.task_id === selectedTaskId,
   );
-  // One menu entry per task kind; a hidden kind is listed only while a task link has selected it.
-  const taskKinds = (catalog?.tasks ?? []).filter(
-    (task, i, all) =>
-      (!task.hidden || task.kind === selectedOption?.kind) &&
-      all.findIndex((other) => other.kind === task.kind) === i,
-  );
+  // One menu entry per task kind, named after the selected task of that kind or else its first
+  // listed task. A hidden task is listed only while a task link has selected it.
+  const taskKinds = [
+    ...new Set((catalog?.tasks ?? []).map((task) => task.kind)),
+  ].flatMap((kind) => {
+    const ofKind = (catalog?.tasks ?? []).filter((task) => task.kind === kind);
+    const shown =
+      selectedOption?.kind === kind
+        ? selectedOption
+        : ofKind.find((task) => !task.hidden);
+    return shown ? [shown] : [];
+  });
   const keywordOptions = selectedOption?.keyword
     ? (catalog?.tasks ?? []).filter(
         (task) => task.kind === selectedOption.kind && task.keyword,
@@ -396,6 +426,11 @@ export default function App() {
     )
       .then(async (r) => {
         if (r.status === 401) throw new Error(ACCESS_LINK_ERROR);
+        if (r.status === 503)
+          throw new Error(
+            (await r.json().catch(() => ({}))).error ??
+              "Could not load the selected task.",
+          );
         if (!r.ok) throw new Error("Could not load the selected task.");
         return r.json() as Promise<Configuration>;
       })
@@ -411,14 +446,6 @@ export default function App() {
     if (!testUrl) return;
     return () => URL.revokeObjectURL(testUrl);
   }, [testUrl]);
-  useEffect(() => {
-    if (!engine || phase !== "active") return;
-    const timer = setInterval(
-      () => setElapsed(engine.now() - (engine.session.task_started_t_ms ?? 0)),
-      250,
-    );
-    return () => clearInterval(timer);
-  }, [engine, phase]);
   const unsavedWrites = engine?.journal.pending.length ?? 0;
   useEffect(() => {
     if (phase !== "done" || !unsavedWrites) return;
@@ -645,8 +672,7 @@ export default function App() {
       engine.busy ||
       composing.current ||
       engine.journal.blocked ||
-      !engine.audioHealthy ||
-      engine.ending
+      !engine.canWrite
     )
       return;
     const text = prompt;
@@ -910,7 +936,7 @@ export default function App() {
               disabled={working || !config.api_ready}
               onClick={() => void begin()}
             >
-              {working ? t("Preparing recording…") : t("Start task")}
+              {working ? t("Starting task…") : t("Start task")}
             </button>
             <button
               className="text-button"
@@ -925,15 +951,7 @@ export default function App() {
       {phase === "active" && engine && (
         <>
           <div className="session-bar">
-            <div>
-              <span
-                className={`record-dot ${engine.audioHealthy ? "live" : ""}`}
-              />
-              <strong>
-                {engine.audioHealthy ? t("Recording") : t("Recording stopped")}
-              </strong>
-              <span className="elapsed">{seconds(elapsed)}</span>
-            </div>
+            <RecordingControl engine={engine} />
             <span>
               {t("Participant: ")}
               {engine.session.participant_id}
@@ -963,24 +981,11 @@ export default function App() {
               </button>
             </div>
           )}
-          {!engine.audioHealthy && (
-            <div className="alert error">
-              {t(
-                "Recording stopped. The missing interval will remain in the study record.",
-              )}
-              <button
-                onClick={() =>
-                  void engine
-                    .restartRecording()
-                    .catch((e) => setError(errorText(e)))
-                }
-              >
-                {t("Reconnect microphone")}
-              </button>
-            </div>
-          )}
           <main className="workspace">
-            <TaskPanel config={engine.session.config} />
+            <TaskPanel
+              config={engine.session.config}
+              onView={(view) => engine.taskDataViewed(view)}
+            />
             <section className="chat-panel">
               <div className="chat-heading">
                 <div>
@@ -1007,15 +1012,32 @@ export default function App() {
                 <div ref={chatBottom} />
               </div>
               <div className="composer">
+                {!engine.ending && !(engine.finalOpen && !engine.busy) && (
+                  <ThinkAloudCue engine={engine} />
+                )}
                 <label htmlFor="chat-input" className="sr-only">
                   {t("Message to AI")}
                 </label>
                 <textarea
                   id="chat-input"
                   value={prompt}
-                  placeholder={t("Type a message…")}
-                  disabled={engine.ending}
-                  onChange={(e) => setPrompt(e.currentTarget.value)}
+                  placeholder={
+                    engine.busy
+                      ? t("You can write again after the AI's reply")
+                      : engine.finalOpen
+                        ? t("Close the final answer to keep chatting")
+                        : engine.gate === "prompt"
+                          ? t("Record your thoughts or skip to start writing")
+                          : t("Type a message…")
+                  }
+                  disabled={!engine.canWrite}
+                  onChange={(e) => {
+                    setPrompt(e.currentTarget.value);
+                    engine.draft("prompt", e.currentTarget.value);
+                  }}
+                  onPaste={(e) =>
+                    engine.paste("prompt", e.clipboardData.getData("text"))
+                  }
                   onCompositionStart={() => {
                     composing.current = true;
                   }}
@@ -1051,7 +1073,7 @@ export default function App() {
                       className="primary compact"
                       disabled={
                         !prompt.trim() ||
-                        !engine.audioHealthy ||
+                        !engine.canWrite ||
                         engine.journal.blocked ||
                         engine.ending
                       }
@@ -1066,7 +1088,10 @@ export default function App() {
                 <span>{t(finalLabels.separate)}</span>
                 <button
                   className="secondary"
-                  onClick={() => setShowFinal(!showFinal)}
+                  onClick={() => {
+                    engine.finalPanel(!showFinal);
+                    setShowFinal(!showFinal);
+                  }}
                   disabled={engine.ending}
                 >
                   {showFinal ? t(finalLabels.close) : t(finalLabels.open)}
@@ -1076,12 +1101,29 @@ export default function App() {
                 <section className="final-panel">
                   <h3>{t(finalLabels.heading)}</h3>
                   <p>{engine.session.config.task.final_instruction}</p>
+                  {!engine.ending && !engine.busy && (
+                    <ThinkAloudCue engine={engine} />
+                  )}
                   <textarea
                     aria-label={t(finalLabels.heading)}
+                    disabled={!engine.canWriteFinal}
                     rows={6}
                     value={finalAnswer}
-                    onChange={(e) => setFinalAnswer(e.currentTarget.value)}
-                    placeholder={t(finalLabels.placeholder)}
+                    onChange={(e) => {
+                      setFinalAnswer(e.currentTarget.value);
+                      engine.draft("final_answer", e.currentTarget.value);
+                    }}
+                    onPaste={(e) =>
+                      engine.paste(
+                        "final_answer",
+                        e.clipboardData.getData("text"),
+                      )
+                    }
+                    placeholder={
+                      engine.gate === "final"
+                        ? t("Record your thoughts or skip to start writing")
+                        : t(finalLabels.placeholder)
+                    }
                   />
                   {wordLimit && (
                     <p
@@ -1103,6 +1145,7 @@ export default function App() {
                     className="primary"
                     disabled={
                       !finalAnswer.trim() ||
+                      !engine.canWriteFinal ||
                       working ||
                       (!!wordLimit && finalWords > wordLimit.max)
                     }

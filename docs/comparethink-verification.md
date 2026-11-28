@@ -147,3 +147,41 @@ Blocksworld와 공식 TravelPlanner validation row 0을 시작 전 선택할 수
 - Chrome에서 참가자 화면의 sessions store 목록 읽기 0회, admin 진입 이후 목록/다운로드/리뷰와 진입 해제, 한국어 마이크 확인→안내→한글 조합 입력→응답→명시적 최종 제출→구간 재생→ZIP→관리자 재진입을 확인했습니다. 한국어 TravelPlanner의 표 머리글·항공편 원자료, 참가자/AI 과제 문맥 일치 및 언어 변경 거부도 검사했습니다.
 - 브라우저 시나리오 13개를 모두 검증했습니다. 기존 영어 화면/TravelPlanner 정상 제출 검사는 언어 선택지와 응답 완료 대기를 반영해 해당 2개를 재실행했습니다. `npm run build`, `npm run format:check`, `git diff --check`도 통과했습니다.
 - 화면 이미지는 `test-results/admin-desktop.png`, `setup-korean-mobile.png`, `guide-korean-desktop.png`, `review-korean-desktop.png`, `travelplanner-korean-desktop.png`입니다. 자동 마이크는 합성 MediaStream/실제 MediaRecorder이며 외부 모델·STT는 fixture로, 이 변경에서 실제 유료 API 호출은 하지 않았습니다.
+
+## 입력 초안 수집 (2026-11-23)
+
+- 목적: 사람의 생각이 프롬프트가 되는 과정을 남기기 위해, 응답을 읽고 판단하는 구간과 프롬프트를 쓰는 구간을 가를 기록을 추가했습니다. 화면은 바꾸지 않았습니다.
+- 새 세션은 `collection_policy`에 `draft-moments-v1`, `draft_capture: true`를 기록합니다. 키 입력마다 또는 주기적으로 저장하지 않고 아래 순간만 남깁니다. 앱 버전은 0.5.0입니다. 이전 세션과 이벤트는 바꾸지 않습니다.
+- 추가 이벤트: `draft_started`(빈 칸에 첫 입력, `ai_busy` 포함), `draft_snapshot`(`before_deletion`: 5자 이상 지우거나 바꾸기 직전 내용, `unsent_at_end`: 과제 종료 시 보내지 않은 글), `draft_pasted`(대화 메시지에서 찾은 출처), `final_panel_toggled`.
+- 참가자 수집 안내문(영어·한국어)에 입력 시작, 한 번에 지운 글, 붙여넣은 글, 보내지 않은 글도 저장된다는 문장을 넣었습니다.
+- `npm test` 41개 통과. 새 단위 검사에서 첫 입력, 한 글자 수정은 남기지 않음, 큰 삭제 전 내용 보존, 전송 후 새 초안 시작, 붙여넣기 출처, 종료 시 미전송 메시지 보존, 종료 후 기록 없음, 모델 요청에 초안이 없음을 확인했습니다.
+- `npx playwright test` 15개 통과. 초안이 내보내기에 남는지, 저장 실패 중 입력한 초안이 메모리와 비상 내보내기에 남고 복구 후 기록되는지, 탭을 닫은 세션에서도 초안이 남고 최종 답안은 비어 있는지, 모델 요청에는 초안이 없는지를 확인하도록 기존 검사를 바꿨습니다.
+
+## 참가자 제어 녹음 버튼 (2026-11-26)
+
+- 목적: 참가자가 원하는 때에 녹음을 시작·종료해, 한 번의 시작–종료를 독립된 think-aloud segment로 남깁니다. 과제 내용과 AI 프롬프트는 바꾸지 않았습니다.
+- 새 세션은 `collection_policy.audio: "participant_segments"`. 과제 시작 시 녹음은 꺼져 있고 마이크를 열지 않습니다. 기존 segment/chunk 저장 구조를 그대로 쓰며 segment에 선택 필드(`session_id`, `participant_id`, `number`, `start_reason`, `start_requested_t_ms`, `stop_requested_t_ms`, `start_context`)만 추가했습니다. IndexedDB 버전과 store, 서버 동기화 형식은 바꾸지 않았습니다.
+- 채팅 전송은 더 이상 녹음 상태에 의존하지 않습니다. 녹음 중 마이크가 끊기면 이전의 "마이크 다시 연결" 대신 녹음 버튼으로 새 segment를 시작합니다.
+- 참가자 수집 안내문과 think-aloud 안내문(영어·한국어)을 버튼 방식에 맞게 고쳤습니다.
+- `npm test` 43개 통과. 단위 검사: 기본 꺼짐(마이크 열기 0회·청크 0개), 더블 클릭 시 마이크 1회·segment 1개, 전송·AI 응답 중 같은 segment 유지, 종료 중 재클릭 무시, 꺼진 동안 청크 증가 없음과 track 종료, 두 번째 segment의 시작 문맥, 세션 종료 시 진행 중 녹음 `session_end` 저장, ZIP manifest와 타임라인의 segment 분리, 권한 거부·장치 없음·track 종료 표시, 저장 실패 시 "saved" 미표시와 재시도 후 saved, 마이크 여는 중 세션 종료 시 녹음·열린 마이크 없음.
+- `npx playwright test` 16개 통과(Chrome, 합성 MediaStream + 실제 MediaRecorder). 새 검사는 권한 거부 표시, 더블 클릭, 경과 시간, 녹음 중 채팅, 종료 후 "Recording 1 saved", track 종료, 꺼진 동안 저장 청크 증가 없음, 세션 종료로 두 번째 segment 저장, ZIP의 segment별 파일·청크 순서·문맥, 리뷰의 segment 선택 재생, segment별 STT 요청 2건을 확인합니다. 기존 검사는 과제 시작 후 녹음 버튼을 누르도록 바꿨습니다.
+- 미검증(실제 장치): 실제 마이크와 브라우저 권한 팝업, 블루투스 장치 분리, Safari/Firefox, 실제 탭 닫기·브라우저 종료 시 마지막 청크 보존 범위는 자동 검사하지 않았습니다.
+
+## 샌프란시스코 여행 계획 과제 (2026-11-28, 과제 2.0.0)
+
+- TravelPlanner 과제를 TravelPlanner validation row 18(Seattle → San Francisco, $900) 요청과 RealTravel(PTS, ACL 2025)의 실제 관광지 200곳·리뷰 1,914개로 대체했습니다. 참가자는 자신의 선호로 계획하며 RealTravel 사용자 프로필은 쓰지 않습니다. 이전 과제는 링크로만 열립니다.
+- AI는 관광지 정보만 지시문으로 받고 리뷰는 `get_attraction_reviews` 함수 도구로 조회합니다. 서버가 과제 자료에서 결과를 만들고 같은 응답을 이어갑니다(최대 4회).
+- 라이선스: PTS와 Google Local 페이지에 재배포 조건이 없어, 관광지 자료는 git-ignored 로컬 파일로 생성하고 커밋 파일에는 SHA-256만 둡니다. 커밋 대상 파일에서 리뷰·설명 문구가 없는지 확인했습니다.
+- 함께 고친 문제: 교통 표가 "1,300 km"처럼 쉼표가 있는 거리를 해석하지 못해 자가운전·택시 비용이 비어 있던 문제(머틀비치는 쉼표가 없어 드러나지 않았음), 링크로 연 숨긴 과제가 과제 메뉴에서 다른 이름으로 보이던 문제, 녹음 버튼 변경 뒤 `task_started` 정의의 한국어 번역이 빠진 문제.
+- `npm test` 51개 통과(새 `tests/realtravel.test.mjs` 8개: 메뉴 교체·자료 해시·참가자/AI 정보 경계·조회 결과·도구 왕복·조회 횟수 제한·조회 뒤 실패·messages.json 정리). `npx playwright test` 17개 통과(새 시나리오: 관광지 검색·정렬·리뷰 펼치기, 자가운전 비용 정렬, AI 조회 표시와 이어진 응답, 양쪽 이벤트, 모델이 받은 요청 확인; 한국어 흐름은 새 과제로 변경). typecheck, build, format 통과.
+- 미검증: 실제 OpenAI·Bedrock 모델이 이 함수 도구를 호출하고 `store: false` 상태에서 결과를 받아 응답하는지는 fixture로만 확인했습니다. 실험 전에 실제 키로 한 번 확인해야 합니다.
+
+## 쓰기 전 생각 말하기 잠금과 단계별 녹음 분할 (2026-11-28)
+
+- 메시지를 쓰기 전마다(첫 메시지 포함) 입력창을 잠그고, 녹음 시작 → 종료 또는 건너뛰기로 풉니다. 나머지 단계(쓰는 중, AI 생각 중, AI 답변 중)는 녹음 선택입니다.
+- 녹음 중 단계가 바뀌면 같은 마이크로 새 녹음기를 먼저 시작한 뒤 이전 녹음기를 멈춰 단계별 segment로 나눕니다. 실제 Chrome(합성 마이크 신호)에서 경계 겹침 1.4~5.2 ms, 빈틈 없음. 타임라인·구간 재생·리뷰 이동은 겹친 시각을 이어받은 segment에 배정합니다(경계 시각 중복 계산과, 녹음 선택 시 이전 segment로 이동하던 문제를 고침).
+- 글씨 크기를 전체적으로 2px 키웠습니다(기본 16px).
+- `npm test` 52개, `npx playwright test` 17개 통과. 기존 녹음 관련 브라우저 검사는 단계별 segment 기준으로 바꿨습니다(이벤트가 해당 단계 segment에 매핑되는지, 모든 segment의 실제 Opus 신호, segment별 재생·전사).
+- 미검증: 실제 마이크와 사람의 발화, Safari/Firefox에서의 녹음기 동시 실행.
+- 추가(같은 날): AI 답변 중 입력을 막았습니다(쓰기 전 잠금을 우회하지 못하게). 입력창 위에 단계별 안내 카드(단계 이름, 단계별 질문, 녹음 버튼, 쓰기 전 단계의 건너뛰기)를 두고 단계가 바뀔 때 강조합니다. `npm test` 52개, `npx playwright test` 17개 통과(답변 중 입력 비활성, 단계별 질문 표시 확인 추가).
+- 변경(같은 날): 단계별 파일 분할을 없애고, 한 번 누른 녹음을 한 파일로 두고 `phase_spans`로 단계 경계를 정확한 시각에 기록하도록 바꿨습니다(전사 문맥 유지, 요청 수 감소, 0.06초 경계 지연·겹침 제거). 단계 안내 문구를 중립적인 생각 말하기 지시로 바꿨습니다. 쓰기 전 단계는 첫 글자 입력까지 이어지며 같은 단계 재녹음은 `follows_segment_id`로 연결합니다. 최종 답안 영역에도 같은 잠금을 두었습니다. 전사 문장마다 단계를 표시합니다.

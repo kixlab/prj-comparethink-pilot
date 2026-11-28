@@ -19,7 +19,10 @@ const { Journal, loadSnapshot, openDatabase } = await loadTsBundle(
   "src/pilot/storage.ts",
   "node",
 );
-const { SessionEngine } = await loadTsBundle("src/pilot/engine.ts", "node");
+const { SessionEngine, DRAFT_REMOVAL_CHARS } = await loadTsBundle(
+  "src/pilot/engine.ts",
+  "node",
+);
 const task = JSON.parse(
   readFileSync("tasks/blocksworld-instance-2.json", "utf8"),
 );
@@ -697,7 +700,9 @@ class FakeRecorder extends EventTarget {
     queueMicrotask(() => this.onstop?.());
   }
 }
+/** Fake browser. `mic.calls` counts microphone opens; `mic.tracks` keeps every track handed out. */
 function installBrowser() {
+  const mic = { calls: 0, tracks: [], fail: null, delayMs: 0 };
   Object.defineProperty(globalThis, "navigator", {
     configurable: true,
     value: {
@@ -706,6 +711,9 @@ function installBrowser() {
       onLine: true,
       mediaDevices: {
         async getUserMedia() {
+          mic.calls++;
+          if (mic.delayMs) await sleep(mic.delayMs);
+          if (mic.fail) throw mic.fail;
           const track = {
             readyState: "live",
             muted: false,
@@ -714,6 +722,7 @@ function installBrowser() {
               this.readyState = "ended";
             },
           };
+          mic.tracks.push(track);
           return { getTracks: () => [track], getAudioTracks: () => [track] };
         },
       },
@@ -722,8 +731,10 @@ function installBrowser() {
   globalThis.window = new EventTarget();
   globalThis.document = new EventTarget();
   globalThis.MediaRecorder = FakeRecorder;
+  return mic;
 }
-test("session keeps recording during draft/wait/stream; partial failure and microphone restart preserve prior records", async () => {
+const domError = (name, message) => Object.assign(new Error(message), { name });
+test("a recording keeps running through drafting, waiting and a failed stream; an unexpected stop and a new recording preserve prior records", async () => {
   installBrowser();
   const originalFetch = globalThis.fetch;
   let captured;
@@ -751,15 +762,20 @@ test("session keeps recording during draft/wait/stream; partial failure and micr
   const engine = new SessionEngine("anonymous-test", config, () => {});
   try {
     await engine.start();
+    engine.skipThinkAloud();
+    // Record while writing; the recording continues (in phase parts) through waiting and the reply.
+    await engine.toggleRecording();
     await sleep(25);
     await engine.send("revised prompt");
+    await sleep(10);
     const beforeStop = engine.audio.length;
     assert.ok(
       beforeStop >= 4,
       "audio is captured while drafting, waiting, and reading a partial response",
     );
     assert.equal(captured.messages[0].content, "revised prompt");
-    assert.equal(engine.session.collection_policy.draft_capture, false);
+    assert.equal(engine.session.collection_policy.draft_capture, true);
+    // Sending alone creates no draft events; drafts come only from typing.
     assert.ok(
       !engine.events.some((event) => /draft|composition/.test(event.type)),
     );
@@ -796,13 +812,21 @@ test("session keeps recording during draft/wait/stream; partial failure and micr
     assert.equal(engine.messages[1].content, "received before failure");
     assert.equal(engine.messages[1].status, "failed");
     const firstBytes = engine.audio[0].blob;
+    // The recorder stops without a participant press.
     engine.recorder.stop();
     await sleep(5);
     assert.equal(engine.recording, false);
     assert.ok(engine.events.some((e) => e.type === "recording_error"));
-    await Promise.all([engine.restartRecording(), engine.restartRecording()]);
+    assert.equal(engine.recordingFailure.kind, "stopped_unexpectedly");
+    assert.equal(
+      engine.session.audio_segments.at(-1).stop_reason,
+      "unexpected",
+    );
+    const before = engine.session.audio_segments.length;
+    await Promise.all([engine.toggleRecording(), engine.toggleRecording()]);
     await sleep(20);
-    assert.equal(engine.session.audio_segments.length, 2);
+    assert.equal(engine.recordingFailure, null);
+    assert.equal(engine.session.audio_segments.length, before + 1);
     assert.equal(engine.audio[0].blob, firstBytes);
     await engine.finish("participant final answer");
     assert.equal(engine.session.collection_status, "incomplete");
@@ -819,6 +843,379 @@ test("session keeps recording during draft/wait/stream; partial failure and micr
     const stored = await loadSnapshot(engine.session.session_id);
     assert.equal(stored.audio.length, engine.audio.length);
     assert.equal(stored.events.length, engine.events.length);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (engine.session.status === "active") await engine.finish();
+  }
+});
+
+/** A model reply streamed in pieces so the test can act while the response is in progress. */
+function slowReply(bodies, text = "Streamed reply") {
+  return async (_, options) => {
+    bodies.push(options.body);
+    return new Response(
+      new ReadableStream({
+        async start(controller) {
+          await sleep(30);
+          controller.enqueue(
+            encode(`data: ${JSON.stringify({ type: "delta", text })}\n\n`),
+          );
+          await sleep(30);
+          controller.enqueue(encode('data: {"type":"completed"}\n\n'));
+          controller.close();
+        },
+      }),
+      { headers: { "Content-Type": "text/event-stream" } },
+    );
+  };
+}
+
+test("writing waits for a think-aloud recording or a skip before each message and the final answer; one recording keeps phase spans instead of being cut", async () => {
+  const mic = installBrowser();
+  const originalFetch = globalThis.fetch;
+  const bodies = [];
+  globalThis.fetch = slowReply(bodies);
+  const { phaseAt } = await loadTsBundle("src/pilot/timing.ts", "node");
+  const engine = new SessionEngine("p-segments", config, () => {});
+  const opened = () =>
+    engine.events
+      .filter((e) => e.type === "think_aloud_gate_opened")
+      .map((e) => [e.payload.gate, e.payload.turn, e.payload.by]);
+  try {
+    assert.equal(
+      engine.session.collection_policy.think_aloud,
+      "gated-phase-spans-v1",
+    );
+    await engine.start();
+    await sleep(30);
+    // Off by default: no microphone, no audio, writing locked before the first message.
+    assert.equal(mic.calls, 0);
+    assert.equal(engine.audio.length, 0);
+    assert.equal(engine.gate, "prompt");
+    assert.equal(engine.canWrite, false);
+    await engine.send("too early");
+    assert.ok(!engine.events.some((e) => e.type === "prompt_sent"));
+    // A double click opens one microphone and one recording; Skip is unavailable meanwhile.
+    await Promise.all([engine.toggleRecording(), engine.toggleRecording()]);
+    assert.equal(mic.calls, 1);
+    const [first] = engine.session.audio_segments;
+    assert.deepEqual(
+      [first.phase, first.turn, first.start_reason],
+      ["before_prompt", 1, "participant"],
+    );
+    engine.skipThinkAloud();
+    assert.equal(engine.gate, "prompt");
+    await sleep(25);
+    // Stopping unlocks; "before writing" lasts until the first keystroke.
+    await engine.toggleRecording();
+    assert.equal(engine.canWrite, true);
+    assert.equal(engine.phase, "before_prompt");
+    assert.equal(mic.tracks[0].readyState, "ended");
+    const chunksWhenOff = engine.audio.length;
+    await sleep(30);
+    assert.equal(engine.audio.length, chunksWhenOff);
+    // An afterthought (or an accidental stop): recording again before typing stays in the same
+    // step and links to the previous recording.
+    await engine.toggleRecording();
+    const second = engine.session.audio_segments[1];
+    assert.equal(second.phase, "before_prompt");
+    assert.equal(second.follows_segment_id, first.segment_id);
+    await sleep(20);
+    engine.draft("prompt", "I");
+    assert.equal(engine.phase, "composing");
+    await sleep(20);
+    // Sending and the reply never cut the recording: its phase spans follow the steps.
+    await engine.send("Is the red block clear?");
+    assert.equal(engine.canWrite, false);
+    await sleep(20);
+    assert.equal(engine.recording, true);
+    assert.equal(engine.session.audio_segments.length, 2);
+    assert.equal(engine.gate, "prompt");
+    assert.deepEqual([engine.phase, engine.turn], ["before_prompt", 2]);
+    const spans = second.phase_spans;
+    assert.deepEqual(
+      spans.map((s) => [s.phase, s.turn]),
+      [
+        ["before_prompt", 1],
+        ["composing", 1],
+        ["waiting", 1],
+        ["responding", 1],
+        ["before_prompt", 2],
+      ],
+    );
+    assert.equal(spans[0].start_t_ms, second.started_t_ms);
+    for (let i = 1; i < spans.length; i++)
+      assert.equal(spans[i].start_t_ms, spans[i - 1].end_t_ms);
+    // Each boundary is the exact time of its phase event.
+    const phaseEvents = engine.events.filter(
+      (e) =>
+        e.type === "think_aloud_phase" &&
+        e.payload.recording_segment_id === second.segment_id,
+    );
+    assert.deepEqual(
+      phaseEvents.map((e) => e.t_ms),
+      spans.slice(1).map((s) => s.start_t_ms),
+    );
+    const firstText = engine.events.find(
+      (e) => e.type === "ai_first_text_received",
+    );
+    assert.equal(phaseAt(second, firstText.t_ms + 1).phase, "responding");
+    assert.equal(phaseAt(second, spans[2].start_t_ms + 1).phase, "waiting");
+    assert.equal(mic.calls, 2);
+    // Stop to unlock message 2, send it, then skip before message 3.
+    await engine.toggleRecording();
+    assert.equal(spans.at(-1).end_t_ms, second.ended_t_ms);
+    assert.equal(engine.canWrite, true);
+    await engine.send("Second question");
+    await sleep(80);
+    assert.equal(engine.gate, "prompt");
+    engine.skipThinkAloud();
+    assert.equal(engine.canWrite, true);
+    // The final answer has its own gate; chat writing is closed while it is open.
+    engine.finalPanel(true);
+    assert.equal(engine.gate, "final");
+    assert.equal(engine.phase, "before_final");
+    assert.equal(engine.canWrite, false);
+    assert.equal(engine.canWriteFinal, false);
+    await engine.toggleRecording();
+    await sleep(20);
+    await engine.toggleRecording();
+    assert.equal(engine.canWriteFinal, true);
+    engine.draft("final_answer", "My plan");
+    assert.equal(engine.phase, "final_writing");
+    await engine.toggleRecording();
+    await sleep(20);
+    await engine.finish("My plan: unstack red, stack orange.");
+    const segments = engine.session.audio_segments;
+    assert.deepEqual(
+      segments.map((s) => [s.phase, s.stop_reason]),
+      [
+        ["before_prompt", "participant_stop"],
+        ["before_prompt", "participant_stop"],
+        ["before_final", "participant_stop"],
+        ["final_writing", "session_end"],
+      ],
+    );
+    assert.deepEqual(opened(), [
+      ["prompt", 1, "recording"],
+      ["prompt", 2, "recording"],
+      ["prompt", 3, "skip"],
+      ["final", 3, "recording"],
+    ]);
+    assert.equal(engine.session.collection_status, "complete");
+    assert.deepEqual(engine.session.issues, []);
+    assert.ok(mic.tracks.every((t) => t.readyState === "ended"));
+    for (const segment of segments) {
+      const indexes = engine.audio
+        .filter((c) => c.segment_id === segment.segment_id)
+        .map((c) => c.index);
+      assert.ok(indexes.length >= 1);
+      assert.deepEqual(
+        indexes,
+        indexes.map((_, i) => i),
+      );
+    }
+    // Local storage and export keep one file per recording with its phase spans.
+    const stored = await loadSnapshot(engine.session.session_id);
+    const files = unzipSync(await buildArchive(stored));
+    const manifest = JSON.parse(strFromU8(files["audio/manifest.json"]));
+    assert.equal(manifest.segments.length, 4);
+    assert.deepEqual(manifest.segments[1].phase_spans, spans);
+    const markers = audioTimeline(stored);
+    assert.equal(
+      markers.find((m) => m.type === "prompt_sent").segment_id,
+      second.segment_id,
+    );
+    assert.equal(bodies.length, 2);
+    assert.doesNotMatch(bodies.join(""), /audio|segment/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (engine.session.status === "active") await engine.finish();
+  }
+});
+
+test("denied permission, a missing device, a stopped microphone, a storage failure and session end are shown and never reported as saved", async () => {
+  const mic = installBrowser();
+  const transaction = IDBDatabase.prototype.transaction;
+  const engine = new SessionEngine("p-failures", config, () => {});
+  try {
+    await engine.start();
+    // Permission denied: visible, logged, nothing recorded, a later press can retry.
+    mic.fail = domError("NotAllowedError", "Permission denied");
+    await engine.toggleRecording();
+    assert.equal(engine.recording, false);
+    assert.equal(engine.recordingFailure.kind, "permission_denied");
+    assert.equal(engine.session.audio_segments.length, 0);
+    assert.equal(engine.segmentStatus, null);
+    const denied = engine.events.findLast((e) => e.type === "recording_error");
+    assert.equal(denied.payload.error_kind, "permission_denied");
+    assert.equal(denied.payload.phase, "start");
+    mic.fail = domError("NotFoundError", "Requested device not found");
+    await engine.toggleRecording();
+    assert.equal(engine.recordingFailure.kind, "no_device");
+    mic.fail = null;
+    await engine.toggleRecording();
+    assert.equal(engine.recording, true);
+    assert.equal(engine.recordingFailure, null);
+    // The microphone ends during a recording.
+    await sleep(25);
+    mic.tracks[0].onended();
+    await sleep(10);
+    assert.equal(engine.recording, false);
+    assert.equal(engine.recordingFailure.kind, "stopped_unexpectedly");
+    assert.equal(engine.session.audio_segments[0].stop_reason, "track_ended");
+    await sleep(10);
+    assert.equal(engine.segmentStatus.status, "saved");
+    // Storage fails while recording: the stop press reports "not saved", never "saved".
+    await engine.toggleRecording();
+    await sleep(15);
+    // The engine bundle holds its own connection, so fail every connection.
+    IDBDatabase.prototype.transaction = () => {
+      throw new Error("simulated quota error");
+    };
+    await sleep(25);
+    await engine.toggleRecording();
+    const failedSegment = engine.session.audio_segments[1];
+    assert.equal(engine.segmentStatus.segment_id, failedSegment.segment_id);
+    assert.equal(engine.segmentStatus.status, "failed");
+    assert.ok(
+      !engine.events.some(
+        (e) =>
+          e.type === "recording_segment_saved" &&
+          e.payload.segment_id === failedSegment.segment_id,
+      ),
+    );
+    // A new recording is refused while storage is failing.
+    await engine.toggleRecording();
+    assert.equal(engine.recording, false);
+    assert.equal(engine.recordingFailure.kind, "storage_blocked");
+    assert.equal(engine.session.audio_segments.length, 2);
+    // The existing storage retry stores the kept chunks and only then reports the recording saved.
+    IDBDatabase.prototype.transaction = transaction;
+    await engine.retryStorage();
+    assert.equal(engine.segmentStatus.status, "saved");
+    const stored = await loadSnapshot(engine.session.session_id);
+    assert.equal(
+      stored.audio.filter((c) => c.segment_id === failedSegment.segment_id)
+        .length,
+      engine.audio.filter((c) => c.segment_id === failedSegment.segment_id)
+        .length,
+    );
+    // Ending the session while the microphone is still opening records nothing and leaves no open microphone.
+    mic.delayMs = 40;
+    void engine.toggleRecording();
+    assert.equal(engine.recordingStarting, true);
+    await engine.finish("answer");
+    await sleep(60);
+    assert.equal(engine.recording, false);
+    assert.equal(engine.session.audio_segments.length, 2);
+    assert.ok(mic.tracks.at(-1).readyState === "ended");
+    assert.ok(mic.tracks.every((t) => t.readyState === "ended"));
+    assert.ok(
+      engine.events.some((e) => e.type === "recording_start_cancelled"),
+    );
+    assert.equal(engine.session.collection_status, "incomplete");
+  } finally {
+    IDBDatabase.prototype.transaction = transaction;
+    if (engine.session.status === "active") await engine.finish();
+  }
+});
+
+test("draft capture logs only moments (typing start, text before larger deletions, pastes, unsent text), never each keystroke or the model request", async () => {
+  installBrowser();
+  const originalFetch = globalThis.fetch;
+  const bodies = [];
+  globalThis.fetch = async (_, options) => {
+    bodies.push(options.body);
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            encode(
+              'data: {"type":"delta","text":"Narrow the **audience** to novice programmers."}\n\n',
+            ),
+          );
+          controller.enqueue(encode('data: {"type":"completed"}\n\n'));
+          controller.close();
+        },
+      }),
+      { headers: { "Content-Type": "text/event-stream" } },
+    );
+  };
+  const engine = new SessionEngine("anonymous-test", config, () => {});
+  const drafts = () =>
+    engine.events
+      .filter((e) => e.type.startsWith("draft_"))
+      .map((e) => [e.type, e.payload.field, e.payload.text]);
+  try {
+    assert.equal(engine.session.collection_policy.version, "draft-moments-v1");
+    await engine.start();
+    engine.skipThinkAloud();
+    engine.draft("prompt", "T");
+    engine.draft("prompt", "Th");
+    engine.draft("prompt", "This idea is too generic");
+    engine.draft("prompt", "This idea is too generi"); // one-character fixes are not logged
+    engine.draft("prompt", "This idea"); // a larger deletion keeps what was there
+    engine.draft("prompt", "This idea!");
+    await sleep(50);
+    assert.equal(DRAFT_REMOVAL_CHARS, 5);
+    assert.deepEqual(drafts(), [
+      ["draft_started", "prompt", "T"],
+      ["draft_snapshot", "prompt", "This idea is too generi"],
+    ]);
+    const started = engine.events.find((e) => e.type === "draft_started");
+    assert.equal(started.payload.ai_busy, false);
+    assert.equal(
+      engine.events.find((e) => e.type === "draft_snapshot").payload.reason,
+      "before_deletion",
+    );
+    engine.draft("prompt", "Focus on beginners");
+    assert.deepEqual(drafts().at(-1), [
+      "draft_snapshot",
+      "prompt",
+      "This idea!",
+    ]);
+    await engine.send("Focus on beginners");
+    // After sending, the next keystroke starts a new draft.
+    engine.draft("prompt", "W");
+    assert.deepEqual(drafts().at(-1), ["draft_started", "prompt", "W"]);
+    engine.paste("prompt", "Narrow the audience to novice programmers.");
+    const pasted = engine.events.at(-1);
+    assert.equal(pasted.type, "draft_pasted");
+    assert.equal(pasted.payload.source, "ai_message");
+    assert.equal(
+      pasted.payload.source_message_id,
+      engine.messages[1].message_id,
+    );
+    engine.paste("prompt", "Unrelated text from elsewhere");
+    assert.equal(engine.events.at(-1).payload.source, "unknown");
+    engine.finalPanel(true);
+    engine.draft("final_answer", "An idea about");
+    engine.draft("prompt", "Wait, one more thing");
+    await engine.finish("An idea about tutoring");
+    const ended = engine.events.findIndex((e) => e.type === "final_submitted");
+    // The unsent message is kept as it was when the task ended.
+    assert.deepEqual(
+      engine.events
+        .slice(0, ended)
+        .filter((e) => e.type === "draft_snapshot")
+        .map((e) => [e.payload.reason, e.payload.text])
+        .at(-1),
+      ["unsent_at_end", "Wait, one more thing"],
+    );
+    assert.ok(engine.events.some((e) => e.type === "final_panel_toggled"));
+    assert.deepEqual(
+      drafts().filter(([, field]) => field === "final_answer"),
+      [["draft_started", "final_answer", "An idea about"]],
+    );
+    // Nothing is logged once the session has ended.
+    const count = engine.events.length;
+    engine.draft("prompt", "after the end");
+    engine.paste("prompt", "after the end");
+    assert.equal(engine.events.length, count);
+    // Drafts never reach the model.
+    assert.equal(bodies.length, 1);
+    assert.doesNotMatch(bodies[0], /too generic|This idea!/);
   } finally {
     globalThis.fetch = originalFetch;
     if (engine.session.status === "active") await engine.finish();
@@ -847,6 +1244,7 @@ test("TravelPlanner sessions save task-specific instructions and export the chos
   const engine = new SessionEngine("travel-test", travelConfig, () => {});
   try {
     await engine.start();
+    engine.skipThinkAloud();
     await sleep(20);
     await engine.send("Help with the itinerary");
     assert.equal(captured.config_id, travelConfig.config_id);

@@ -1,0 +1,838 @@
+{
+  "task_id": "travelplanner-realtravel-row-18",
+  "kind": "travelplanner",
+  "version": "2.1.0",
+  "title": "San Francisco trip planning task",
+  "language": "en",
+  "source": {
+    "repository": "https://github.com/OSU-NLP-Group/TravelPlanner",
+    "dataset": "osunlp/TravelPlanner",
+    "path": "validation.csv",
+    "commit": "8736504ecfc31b7f8b7e40122873c337e83fff7c",
+    "url": "https://huggingface.co/datasets/osunlp/TravelPlanner/blob/8736504ecfc31b7f8b7e40122873c337e83fff7c/validation.csv",
+    "file_sha256": "0e54b26b13c0b6d50e8683765e930bffca949488c44634e530da899914d40e80",
+    "instance_id": 18,
+    "identifier": "zero-based CSV row index",
+    "split": "validation",
+    "row_index": 18,
+    "reference_path": "validation_ref_info.jsonl",
+    "reference_file_sha256": "0555348b457226a7cff866a7ec1962b60105fd90bb9e5c030b9e9ec3f2aff1d0",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "Jian Xie, Kai Zhang, Jiangjie Chen, Tinghui Zhu, Renze Lou, Yuandong Tian, Yanghua Xiao, and Yu Su. TravelPlanner: A Benchmark for Real-World Planning with Language Agents. ICML 2024. OSU NLP Group, osunlp/TravelPlanner dataset.",
+    "changes": [
+      "Selected validation CSV row 18 (zero-based), with the identically indexed official JSON reference information.",
+      "Preserved the original query, dates, travel options, and reference values; displayed dataset metadata as trip details.",
+      "Adapted the official sole-planning setting for a human-AI chat study with manual itinerary submission.",
+      "No worked example, annotated plan, reference solution, or evaluation feedback is included.",
+      "This is an adapted research task, not a complete TravelPlanner tool environment or leaderboard evaluation.",
+      "Replaced the 20 TravelPlanner attractions with the 200 RealTravel (PTS, ACL 2025) attractions for San Francisco, with Google Local metadata and up to 10 visitor reviews each (cliftclift/PTS commit acaae87d6f32070c322191b5705bff87ce658d1b). No RealTravel user profile or preference is used.",
+      "Participants plan the trip for themselves using their own preferences instead of a given traveler profile.",
+      "Raised the budget from $900 to $1,800 for participants and the AI (request text and trip details). With $900, only 1-3 of the 7 stays allowed for 2 nights fit with typical flights and meals, which made the plan close to a single cheapest answer; $1,800 leaves room for preference-driven choices while staying a constraint. The original request and budget are kept in original.",
+      "Attraction reviews are shown in full to the participant; the AI receives attraction details and reads reviews through a lookup tool.",
+      "Planning rules shown to both participant and AI; the total cost follows get_total_cost() in the official evaluation/hard_constraint.py (OSU-NLP-Group/TravelPlanner commit ed379c497eb8e4d12a3fc988f6f1efb84982499f), which matches the PTS cost constraint (flights, accommodation, dining)."
+    ],
+    "secondary_sources": [
+      {
+        "repository": "https://github.com/cliftclift/PTS",
+        "commit": "acaae87d6f32070c322191b5705bff87ce658d1b",
+        "paper": "https://aclanthology.org/2025.acl-long.1339/",
+        "attribution": "Zijian Shao, Jiancan Wu, Weijian Chen, and Xiang Wang. Personal Travel Solver: A Preference-Driven LLM-Solver System for Travel Planning. ACL 2025. RealTravel dataset, https://github.com/cliftclift/PTS. Attraction metadata and reviews originate from the Google Local dataset (Jiacheng Li, Jingbo Shang, and Julian McAuley. UCTopic. ACL 2022; An Yan, Zhankui He, Jiacheng Li, Tianyang Zhang, and Julian McAuley. Personalized Showcases. SIGIR 2023).",
+        "license": "No license is stated by the PTS repository or the Google Local dataset pages (checked 2026-11-28). The data is used for research and is not redistributed in the app repository."
+      }
+    ]
+  },
+  "description": "Plan your own 3-day trip to San Francisco with the supplied travel data and real visitor reviews of attractions. You may chat with the AI while working on the task.",
+  "participant_instruction": "Imagine you are taking this trip yourself. Read the travel request, then browse the travel options and the attractions' visitor reviews. Choose places that suit your own interests and travel style. You may chat with the AI freely while preparing a day-by-day itinerary. Submit your final itinerary yourself when you are finished.",
+  "query": "Could you assist in creating a travel plan for one person departing from Seattle and visiting San Francisco for 3 days, from March 21st to March 23rd, 2022? The new budget is $1,800.",
+  "trip_details": [
+    {
+      "label": "Departure",
+      "value": "Seattle"
+    },
+    {
+      "label": "Destination",
+      "value": "San Francisco"
+    },
+    {
+      "label": "Dates",
+      "value": "2022-03-21, 2022-03-22, 2022-03-23"
+    },
+    {
+      "label": "Duration",
+      "value": "3 days"
+    },
+    {
+      "label": "Travelers",
+      "value": "1"
+    },
+    {
+      "label": "Budget",
+      "value": "$1,800"
+    }
+  ],
+  "reference_notice": "Flights, accommodations, and restaurants are fixed TravelPlanner benchmark data. Attractions are real places with visitor reviews from Google Maps, via RealTravel. You and the AI have the same data; the AI looks up an attraction's reviews when it needs them.",
+  "reference_information": {
+    "Restaurants in San Francisco": [
+      {
+        "Name": "Tokyo Sushi",
+        "Average Cost": 18,
+        "Cuisines": "Cafe, Pizza, BBQ",
+        "Aggregate Rating": 3.7,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "That Baat",
+        "Average Cost": 59,
+        "Cuisines": "Pizza, Bakery",
+        "Aggregate Rating": 3.4,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Coffee & Chai Co.",
+        "Average Cost": 10,
+        "Cuisines": "Tea, Mexican, BBQ, Cafe, Seafood",
+        "Aggregate Rating": 3.6,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "The Chic",
+        "Average Cost": 92,
+        "Cuisines": "Chinese, Bakery, Indian, Cafe",
+        "Aggregate Rating": 3.0,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Empress",
+        "Average Cost": 24,
+        "Cuisines": "Pizza, BBQ, Mediterranean, Fast Food",
+        "Aggregate Rating": 2.9,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "AK Your Food",
+        "Average Cost": 100,
+        "Cuisines": "Bakery, Pizza",
+        "Aggregate Rating": 0.0,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Sudarshan",
+        "Average Cost": 53,
+        "Cuisines": "Fast Food, Bakery, Mediterranean, Italian",
+        "Aggregate Rating": 3.7,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Ustad Moinuddin Kebab",
+        "Average Cost": 50,
+        "Cuisines": "Tea, Bakery, American, Fast Food",
+        "Aggregate Rating": 3.7,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Taj Snacks",
+        "Average Cost": 78,
+        "Cuisines": "Desserts, Tea, Italian, Bakery, BBQ",
+        "Aggregate Rating": 3.0,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Zaika",
+        "Average Cost": 57,
+        "Cuisines": "Desserts, BBQ, Bakery, Indian, Mediterranean",
+        "Aggregate Rating": 3.4,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Moets Oh! Bao",
+        "Average Cost": 60,
+        "Cuisines": "Pizza, American, Desserts",
+        "Aggregate Rating": 3.6,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Bonne Bouche",
+        "Average Cost": 21,
+        "Cuisines": "Tea, Chinese, American, Cafe",
+        "Aggregate Rating": 4.1,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Shammi Bhai Lassi Wala",
+        "Average Cost": 78,
+        "Cuisines": "Cafe, French, Pizza, Mediterranean",
+        "Aggregate Rating": 3.2,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Derawal Soda Fountain",
+        "Average Cost": 52,
+        "Cuisines": "Tea, Bakery, Indian, American",
+        "Aggregate Rating": 0.0,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Uncle Da Dhabha",
+        "Average Cost": 60,
+        "Cuisines": "Seafood, Bakery, Fast Food",
+        "Aggregate Rating": 3.0,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Giani",
+        "Average Cost": 74,
+        "Cuisines": "Tea, Pizza, Bakery, Fast Food, Chinese, Indian",
+        "Aggregate Rating": 3.2,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Green Chick Chop",
+        "Average Cost": 39,
+        "Cuisines": "Tea, Pizza, Italian, BBQ, Mediterranean, Seafood",
+        "Aggregate Rating": 3.4,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Subhan Chicken Biryani",
+        "Average Cost": 49,
+        "Cuisines": "Cafe, Bakery, BBQ, Seafood",
+        "Aggregate Rating": 0.0,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Gupta's Rasoi",
+        "Average Cost": 13,
+        "Cuisines": "Cafe, Bakery, BBQ, Mediterranean",
+        "Aggregate Rating": 2.8,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Aggarwal Sweet and Restaurant",
+        "Average Cost": 17,
+        "Cuisines": "Desserts, Mexican, BBQ, Fast Food, Cafe",
+        "Aggregate Rating": 2.9,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Pal Restaurant",
+        "Average Cost": 64,
+        "Cuisines": "Bakery, Fast Food",
+        "Aggregate Rating": 0.0,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Anupam Eating Point",
+        "Average Cost": 10,
+        "Cuisines": "Desserts, Pizza, Mexican, BBQ, Fast Food",
+        "Aggregate Rating": 0.0,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Cafe All-Inn",
+        "Average Cost": 81,
+        "Cuisines": "American, Desserts, Seafood",
+        "Aggregate Rating": 3.8,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Kream's",
+        "Average Cost": 67,
+        "Cuisines": "Tea, Pizza, BBQ, Chinese, Seafood",
+        "Aggregate Rating": 3.1,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Dilli 6",
+        "Average Cost": 63,
+        "Cuisines": "Pizza, Mediterranean, Desserts",
+        "Aggregate Rating": 2.8,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Chauhan Vatika",
+        "Average Cost": 45,
+        "Cuisines": "Bakery, BBQ, Mediterranean",
+        "Aggregate Rating": 2.8,
+        "City": "San Francisco"
+      },
+      {
+        "Name": "Bebbe Da Degh",
+        "Average Cost": 64,
+        "Cuisines": "Bakery, Desserts",
+        "Aggregate Rating": 3.2,
+        "City": "San Francisco"
+      }
+    ],
+    "Accommodations in San Francisco": [
+      {
+        "NAME": "Cozy, spacious Studio located on Upper East Side",
+        "price": 756.0,
+        "room type": "Entire home/apt",
+        "house_rules": "No visitors",
+        "minimum nights": 3.0,
+        "maximum occupancy": 2,
+        "review rate number": 3.0,
+        "city": "San Francisco"
+      },
+      {
+        "NAME": "Gorgeous Park Slope Studio",
+        "price": 641.0,
+        "room type": "Entire home/apt",
+        "house_rules": "No smoking & No parties",
+        "minimum nights": 14.0,
+        "maximum occupancy": 5,
+        "review rate number": 4.0,
+        "city": "San Francisco"
+      },
+      {
+        "NAME": "Room in Down town Brooklyn Parkslop",
+        "price": 79.0,
+        "room type": "Private room",
+        "house_rules": "No visitors",
+        "minimum nights": 1.0,
+        "maximum occupancy": 2,
+        "review rate number": 1.0,
+        "city": "San Francisco"
+      },
+      {
+        "NAME": "spacious pretty east harlem apt.",
+        "price": 470.0,
+        "room type": "Entire home/apt",
+        "house_rules": "No parties & No pets",
+        "minimum nights": 1.0,
+        "maximum occupancy": 3,
+        "review rate number": 3.0,
+        "city": "San Francisco"
+      },
+      {
+        "NAME": "Comfortable,3 bedroom, 2bath home away from home",
+        "price": 926.0,
+        "room type": "Entire home/apt",
+        "house_rules": "No children under 10",
+        "minimum nights": 2.0,
+        "maximum occupancy": 5,
+        "review rate number": 3.0,
+        "city": "San Francisco"
+      },
+      {
+        "NAME": "Perfect Luxury Studio in DUMBO",
+        "price": 247.0,
+        "room type": "Entire home/apt",
+        "house_rules": "No smoking & No parties",
+        "minimum nights": 2.0,
+        "maximum occupancy": 3,
+        "review rate number": 1.0,
+        "city": "San Francisco"
+      },
+      {
+        "NAME": "Spacious 1 bedroom in Woodlawn NYC",
+        "price": 163.0,
+        "room type": "Entire home/apt",
+        "house_rules": "No children under 10",
+        "minimum nights": 2.0,
+        "maximum occupancy": 2,
+        "review rate number": 2.0,
+        "city": "San Francisco"
+      },
+      {
+        "NAME": "Great 1 Bedroom on Upper East",
+        "price": 484.0,
+        "room type": "Entire home/apt",
+        "house_rules": "No parties",
+        "minimum nights": 2.0,
+        "maximum occupancy": 2,
+        "review rate number": 1.0,
+        "city": "San Francisco"
+      },
+      {
+        "NAME": "Perfect Location! Your Oasis in Heart of Chelsea",
+        "price": 432.0,
+        "room type": "Private room",
+        "house_rules": "No smoking & No parties & No pets",
+        "minimum nights": 3.0,
+        "maximum occupancy": 2,
+        "review rate number": 2.0,
+        "city": "San Francisco"
+      },
+      {
+        "NAME": "Bright & Quiet Minutes from Washington Square Park",
+        "price": 936.0,
+        "room type": "Entire home/apt",
+        "house_rules": "No children under 10",
+        "minimum nights": 7.0,
+        "maximum occupancy": 8,
+        "review rate number": 5.0,
+        "city": "San Francisco"
+      },
+      {
+        "NAME": "Cozy room, easy trip to Manhattan & North Brooklyn",
+        "price": 651.0,
+        "room type": "Private room",
+        "house_rules": "No smoking & No children under 10 & No pets",
+        "minimum nights": 1.0,
+        "maximum occupancy": 1,
+        "review rate number": 3.0,
+        "city": "San Francisco"
+      }
+    ],
+    "Flight from Seattle to San Francisco on 2022-03-21": [
+      {
+        "Flight Number": "F3534033",
+        "Price": 225,
+        "DepTime": "19:43",
+        "ArrTime": "21:42",
+        "ActualElapsedTime": "1 hours 59 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3747843",
+        "Price": 304,
+        "DepTime": "19:51",
+        "ArrTime": "21:55",
+        "ActualElapsedTime": "2 hours 4 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3747860",
+        "Price": 329,
+        "DepTime": "10:18",
+        "ArrTime": "12:18",
+        "ActualElapsedTime": "2 hours 0 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3747875",
+        "Price": 326,
+        "DepTime": "07:02",
+        "ArrTime": "08:57",
+        "ActualElapsedTime": "1 hours 55 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3748137",
+        "Price": 324,
+        "DepTime": "05:57",
+        "ArrTime": "07:58",
+        "ActualElapsedTime": "2 hours 1 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3748147",
+        "Price": 218,
+        "DepTime": "07:58",
+        "ArrTime": "10:00",
+        "ActualElapsedTime": "2 hours 2 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3748295",
+        "Price": 201,
+        "DepTime": "17:36",
+        "ArrTime": "19:49",
+        "ActualElapsedTime": "2 hours 13 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3748307",
+        "Price": 330,
+        "DepTime": "15:36",
+        "ArrTime": "17:33",
+        "ActualElapsedTime": "1 hours 57 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3748320",
+        "Price": 167,
+        "DepTime": "21:37",
+        "ArrTime": "23:39",
+        "ActualElapsedTime": "2 hours 2 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3748356",
+        "Price": 157,
+        "DepTime": "13:43",
+        "ArrTime": "15:39",
+        "ActualElapsedTime": "1 hours 56 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3781874",
+        "Price": 194,
+        "DepTime": "11:14",
+        "ArrTime": "13:04",
+        "ActualElapsedTime": "1 hours 50 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3830884",
+        "Price": 312,
+        "DepTime": "13:34",
+        "ArrTime": "15:31",
+        "ActualElapsedTime": "1 hours 57 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3830921",
+        "Price": 208,
+        "DepTime": "07:44",
+        "ArrTime": "09:46",
+        "ActualElapsedTime": "2 hours 2 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3845085",
+        "Price": 333,
+        "DepTime": "17:02",
+        "ArrTime": "19:01",
+        "ActualElapsedTime": "1 hours 59 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3896330",
+        "Price": 248,
+        "DepTime": "06:58",
+        "ArrTime": "08:48",
+        "ActualElapsedTime": "1 hours 50 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3896372",
+        "Price": 229,
+        "DepTime": "09:42",
+        "ArrTime": "11:45",
+        "ActualElapsedTime": "2 hours 3 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3896718",
+        "Price": 186,
+        "DepTime": "16:12",
+        "ArrTime": "18:05",
+        "ActualElapsedTime": "1 hours 53 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3896813",
+        "Price": 171,
+        "DepTime": "13:38",
+        "ArrTime": "15:33",
+        "ActualElapsedTime": "1 hours 55 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3897402",
+        "Price": 219,
+        "DepTime": "19:34",
+        "ArrTime": "21:29",
+        "ActualElapsedTime": "1 hours 55 minutes",
+        "FlightDate": "2022-03-21",
+        "OriginCityName": "Seattle",
+        "DestCityName": "San Francisco",
+        "Distance": 679.0
+      }
+    ],
+    "Self-driving from Seattle to San Francisco": "self-driving, from Seattle to San Francisco, duration: 12 hours 28 mins, distance: 1,300 km, cost: 65",
+    "Taxi from Seattle to San Francisco": "taxi, from Seattle to San Francisco, duration: 12 hours 28 mins, distance: 1,300 km, cost: 1300",
+    "Flight from San Francisco to Seattle on 2022-03-23": [
+      {
+        "Flight Number": "F3500524",
+        "Price": 203,
+        "DepTime": "06:06",
+        "ArrTime": "08:04",
+        "ActualElapsedTime": "1 hours 58 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3749158",
+        "Price": 187,
+        "DepTime": "13:45",
+        "ArrTime": "15:53",
+        "ActualElapsedTime": "2 hours 8 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3749172",
+        "Price": 148,
+        "DepTime": "21:36",
+        "ArrTime": "23:31",
+        "ActualElapsedTime": "1 hours 55 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3749569",
+        "Price": 188,
+        "DepTime": "05:54",
+        "ArrTime": "08:06",
+        "ActualElapsedTime": "2 hours 12 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3749592",
+        "Price": 146,
+        "DepTime": "12:04",
+        "ArrTime": "14:10",
+        "ActualElapsedTime": "2 hours 6 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3749593",
+        "Price": 232,
+        "DepTime": "18:28",
+        "ArrTime": "20:51",
+        "ActualElapsedTime": "2 hours 23 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3749607",
+        "Price": 167,
+        "DepTime": "16:25",
+        "ArrTime": "18:32",
+        "ActualElapsedTime": "2 hours 7 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3749649",
+        "Price": 306,
+        "DepTime": "20:50",
+        "ArrTime": "22:45",
+        "ActualElapsedTime": "1 hours 55 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3749653",
+        "Price": 139,
+        "DepTime": "09:18",
+        "ArrTime": "11:25",
+        "ActualElapsedTime": "2 hours 7 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3781879",
+        "Price": 197,
+        "DepTime": "14:44",
+        "ArrTime": "16:43",
+        "ActualElapsedTime": "1 hours 59 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3834764",
+        "Price": 271,
+        "DepTime": "13:08",
+        "ArrTime": "15:11",
+        "ActualElapsedTime": "2 hours 3 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3844815",
+        "Price": 136,
+        "DepTime": "18:15",
+        "ArrTime": "20:22",
+        "ActualElapsedTime": "2 hours 7 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3886190",
+        "Price": 268,
+        "DepTime": "08:36",
+        "ArrTime": "10:41",
+        "ActualElapsedTime": "2 hours 5 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3886265",
+        "Price": 284,
+        "DepTime": "18:57",
+        "ArrTime": "20:59",
+        "ActualElapsedTime": "2 hours 2 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3886366",
+        "Price": 275,
+        "DepTime": "10:37",
+        "ArrTime": "12:41",
+        "ActualElapsedTime": "2 hours 4 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3894311",
+        "Price": 271,
+        "DepTime": "13:02",
+        "ArrTime": "14:55",
+        "ActualElapsedTime": "1 hours 53 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      },
+      {
+        "Flight Number": "F3894378",
+        "Price": 169,
+        "DepTime": "16:18",
+        "ArrTime": "18:20",
+        "ActualElapsedTime": "2 hours 2 minutes",
+        "FlightDate": "2022-03-23",
+        "OriginCityName": "San Francisco",
+        "DestCityName": "Seattle",
+        "Distance": 679.0
+      }
+    ],
+    "Self-driving from San Francisco to Seattle": "self-driving, from San Francisco to Seattle, duration: 12 hours 25 mins, distance: 1,300 km, cost: 65",
+    "Taxi from San Francisco to Seattle": "taxi, from San Francisco to Seattle, duration: 12 hours 25 mins, distance: 1,300 km, cost: 1300"
+  },
+  "planning_rules": [
+    {
+      "rule": "Plan the trip as if you were taking it yourself: choose what suits your own interests and travel style. There is no single correct itinerary."
+    },
+    {
+      "rule": "Use the supplied travel data. Flights, accommodations, and restaurants are fixed benchmark data; treat them as complete and correct for this trip. You do not need to check real-world availability, current prices, or websites."
+    },
+    {
+      "rule": "Attractions are real places in San Francisco. Their details and visitor reviews come from Google Maps (collected up to 2021); reviews are past visitors' opinions, not current information."
+    },
+    {
+      "rule": "Some accommodation and restaurant names mention other places (for example, Brooklyn). The benchmark assigned them to this city, so use the City column as given."
+    },
+    {
+      "rule": "The total cost counts transportation, meals, and accommodation.",
+      "details": [
+        "Flights: the listed price per person.",
+        "Self-driving or taxi: the listed cost.",
+        "Meals: the restaurant's Average Cost per person, for each meal you include.",
+        "Accommodation: the listed price is per night; count it once for each night you stay."
+      ]
+    },
+    {
+      "rule": "Attraction admission and travel within the city are not counted in the budget."
+    }
+  ],
+  "final_instruction": "Write and submit your final day-by-day itinerary, including transportation, meals, attractions, and accommodation as applicable. Use the supplied travel data and stay within the requested budget and dates. AI responses are not submitted automatically.",
+  "original": {
+    "query": "Could you assist in creating a travel plan for one person departing from Seattle and visiting San Francisco for 3 days, from March 21st to March 23rd, 2022? The new budget is $900.",
+    "fields": {
+      "org": "Seattle",
+      "dest": "San Francisco",
+      "days": 3,
+      "date": ["2022-03-21", "2022-03-22", "2022-03-23"],
+      "visiting_city_number": 1,
+      "people_number": 1,
+      "budget": 900,
+      "level": "easy",
+      "local_constraint": {
+        "house rule": null,
+        "cuisine": null,
+        "room type": null,
+        "transportation": null
+      }
+    }
+  },
+  "attraction_data": {
+    "file": "tasks/local/realtravel-san-francisco.json",
+    "sha256": "9e1f607d344c8db1c1e331801eeb6ad6e63b3f6e50a9cfe9c7af03347b920a3b",
+    "section_title": "Attractions in San Francisco",
+    "attractions": 200,
+    "reviews": 1914,
+    "build": "python3 scripts/importRealTravel.py validation.csv validation_ref_info.jsonl 8736504ecfc31b7f8b7e40122873c337e83fff7c 18 <PTS_DIR> acaae87d6f32070c322191b5705bff87ce658d1b 1800"
+  }
+}

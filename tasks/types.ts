@@ -16,6 +16,14 @@ export interface TaskSource {
   license?: string;
   license_url?: string;
   attribution?: string;
+  /** Additional datasets combined into the task (e.g. RealTravel attractions). */
+  secondary_sources?: {
+    repository: string;
+    commit: string;
+    paper?: string;
+    attribution: string;
+    license: string;
+  }[];
 }
 interface TaskBase {
   task_id: string;
@@ -47,6 +55,22 @@ export interface TravelPlannerTask extends TaskBase {
   /** Shown to the participant and the AI alike; cost rules follow the official evaluation script. */
   planning_rules: { rule: string; details?: string[] }[];
   original: { query: string; fields: Record<string, unknown> };
+  /** Locally generated attraction file (not committed); its rows replace the section named here. */
+  attraction_data?: {
+    file: string;
+    sha256: string;
+    section_title: string;
+    attractions: number;
+    reviews: number;
+    build: string;
+  };
+  /** Visitor reviews by attraction ID. Shown to the participant; the AI reads them via a lookup tool. */
+  attraction_reviews?: Record<string, AttractionReview[]>;
+}
+export interface AttractionReview {
+  /** Star rating, 1–5. */
+  rating: number;
+  text: string;
 }
 export interface IdeaCriterion {
   name: string;
@@ -71,6 +95,8 @@ export interface TaskOption {
   keyword?: string;
   /** Still served by task link (?task=…) and kept for old sessions, but not offered in the task menu. */
   hidden?: boolean;
+  /** Why the task cannot be started on this server (e.g. its local data file is missing). */
+  unavailable?: string;
 }
 export interface TaskCatalog {
   default_task_id: string;

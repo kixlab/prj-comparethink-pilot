@@ -1,6 +1,11 @@
 import { zip, strToU8 } from "fflate";
-import type { Message, Snapshot } from "./types";
-import { audioTimeline, boundaryDefinitions, segmentAudioFile } from "./timing";
+import type { Message, Snapshot, ToolCall } from "./types";
+import {
+  audioTimeline,
+  boundaryDefinitions,
+  phaseAt,
+  segmentAudioFile,
+} from "./timing";
 import { displayTranscriptions } from "./transcriptionTypes";
 import { reviewWindowManifest } from "./reviewWindows";
 export function messagesFromEvents(events: Snapshot["events"]): Message[] {
@@ -49,6 +54,22 @@ export function messagesFromEvents(events: Snapshot["events"]): Message[] {
         (p.action as Record<string, unknown> | null) ?? search.action;
       if (p.phase === "started") search.started_t_ms = event.t_ms;
       else search.done_t_ms = event.t_ms;
+    }
+    if (event.type === "ai_tool_call") {
+      const callId = String(p.call_id ?? `tool-${event.sequence}`);
+      m.tool_calls ??= [];
+      let call = m.tool_calls.find((c) => c.call_id === callId);
+      if (!call) {
+        call = { call_id: callId, name: (p.name as string | null) ?? null };
+        m.tool_calls.push(call);
+      }
+      if (p.phase === "started") call.started_t_ms = event.t_ms;
+      else {
+        call.done_t_ms = event.t_ms;
+        call.arguments = p.arguments as string | undefined;
+        call.result = (p.result as ToolCall["result"]) ?? null;
+        call.error = (p.error as string | null) ?? null;
+      }
     }
     if (["ai_completed", "ai_interrupted", "ai_failed"].includes(event.type)) {
       m.status = event.type.slice(3) as Message["status"];
@@ -113,6 +134,18 @@ export async function buildArchive(
       display_attempt_ids: displayed.map((r) => r.attempt_id),
       unsaved_entry_ids: snapshot.unsaved_transcription_ids ?? [],
       read_error: snapshot.transcription_read_error ?? null,
+      // Derived: the think-aloud phase at each cue's start, from the recording's phase spans.
+      cue_phases: Object.fromEntries(
+        entries.flatMap((record) => {
+          const segment = session.audio_segments.find(
+            (s) => s.segment_id === record.segment_id,
+          );
+          return (record.result?.cues ?? []).flatMap((cue) => {
+            const phase = segment ? phaseAt(segment, cue.start_t_ms) : null;
+            return phase ? [[cue.cue_id, phase]] : [];
+          });
+        }),
+      ),
       note: "Post-task derived transcripts. Every attempt is retained. Speech timestamps are estimates anchored to each original recording segment. This does not change raw collection_status.",
     });
     const cues = displayed
@@ -123,10 +156,13 @@ export async function buildArchive(
         .map((record) =>
           [
             `Recording ${record.segment_id} · ${record.configuration.provider} · ${record.configuration.model}`,
-            ...(record.result?.cues ?? []).map(
-              (cue) =>
-                `[${(cue.start_t_ms / 1000).toFixed(3)}–${(cue.end_t_ms / 1000).toFixed(3)} s] ${cue.text}`,
-            ),
+            ...(record.result?.cues ?? []).map((cue) => {
+              const segment = session.audio_segments.find(
+                (s) => s.segment_id === record.segment_id,
+              );
+              const phase = segment ? phaseAt(segment, cue.start_t_ms) : null;
+              return `[${(cue.start_t_ms / 1000).toFixed(3)}–${(cue.end_t_ms / 1000).toFixed(3)} s]${phase ? ` (${phase.phase}, turn ${phase.turn})` : ""} ${cue.text}`;
+            }),
             ...(record.result?.untimed_text
               ? [`[Untimed] ${record.result.untimed_text}`]
               : []),

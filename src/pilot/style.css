@@ -1,6 +1,6 @@
 :root {
   font-family: Arial, Helvetica, sans-serif;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
   color: #202124;
   background: #fff;
@@ -81,23 +81,23 @@ p {
   margin-top: 0;
 }
 h1 {
-  font-size: 22px;
+  font-size: 24px;
   line-height: 1.3;
   margin-bottom: 18px;
 }
 h2 {
-  font-size: 18px;
+  font-size: 20px;
   margin-bottom: 12px;
 }
 h3 {
-  font-size: 15px;
+  font-size: 17px;
   margin-bottom: 8px;
 }
 p {
   margin-bottom: 16px;
 }
 small {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 .app-shell {
@@ -117,7 +117,7 @@ small {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: normal;
 }
 .language-select select {
@@ -141,7 +141,7 @@ small {
   }
 }
 .brand {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
   text-decoration: none;
   color: #202124;
@@ -265,7 +265,7 @@ audio {
   margin-top: 22px;
 }
 .task-panel > p {
-  font-size: 14px;
+  font-size: 16px;
 }
 .blocks {
   display: flex;
@@ -288,7 +288,7 @@ audio {
   height: 30px;
   display: grid;
   place-items: center;
-  font-size: 13px;
+  font-size: 15px;
 }
 .red {
   background: #efcccc;
@@ -309,7 +309,7 @@ audio {
 .table-label {
   position: absolute;
   bottom: 6px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .state-list {
   padding-left: 22px;
@@ -344,14 +344,14 @@ audio {
   margin: 6px 0 0;
 }
 .action-list code {
-  font-size: 12px;
+  font-size: 14px;
   color: #555;
 }
 .source {
   margin-top: 22px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
-  font-size: 13px;
+  font-size: 15px;
 }
 .source summary {
   cursor: pointer;
@@ -360,7 +360,7 @@ audio {
 .source pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: 15px;
   margin-top: 12px;
 }
 .guide-main {
@@ -405,6 +405,54 @@ audio {
   font-variant-numeric: tabular-nums;
   margin-left: 6px;
 }
+.recording-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.record-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+.record-button.live {
+  border-color: #b02020;
+  color: #8a1414;
+  background: #fdf0f0;
+}
+.record-button.live .record-dot {
+  animation: record-pulse 1.2s ease-in-out infinite;
+}
+@keyframes record-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-button.live .record-dot {
+    animation: none;
+  }
+}
+.recording-state {
+  display: inline-flex;
+  align-items: center;
+}
+.segment-status {
+  color: var(--muted);
+}
+.segment-status.failed,
+.segment-status.uncertain {
+  color: #8a1414;
+}
+.recording-note {
+  color: var(--muted);
+}
+.recording-control .alert {
+  flex-basis: 100%;
+  margin: 0;
+}
 .save-state {
   margin-left: auto;
   color: #555;
@@ -427,11 +475,11 @@ audio {
   background: #f7f7f7;
 }
 .chat-heading h2 {
-  font-size: 16px;
+  font-size: 18px;
   margin: 0;
 }
 .model-label {
-  font-size: 12px;
+  font-size: 14px;
   color: #555;
 }
 .chat-history {
@@ -443,7 +491,7 @@ audio {
   color: #60656b;
 }
 .empty-chat h3 {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: normal;
   margin-bottom: 4px;
 }
@@ -461,12 +509,12 @@ audio {
   align-items: center;
   gap: 10px;
   color: #62676d;
-  font-size: 12px;
+  font-size: 14px;
   margin-bottom: 7px;
 }
 .message-meta strong {
   color: #202124;
-  font-size: 14px;
+  font-size: 16px;
 }
 .message-meta > span {
   margin-left: auto;
@@ -507,7 +555,7 @@ audio {
   background: #fafafa;
 }
 .task-footer > span {
-  font-size: 12px;
+  font-size: 14px;
   color: #555;
 }
 .final-panel {
@@ -521,7 +569,7 @@ audio {
 }
 .end-session {
   margin: 8px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .alert {
   border: 1px solid #c3b380;
@@ -605,7 +653,7 @@ audio {
 .review-heading p {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 15px;
 }
 .review-summary {
   text-align: right;
@@ -637,11 +685,11 @@ audio {
 }
 .review-panel-heading h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: 17px;
 }
 .review-panel-heading span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 .review-transcript {
   padding: 16px;
@@ -662,12 +710,12 @@ audio {
   border-bottom: 1px solid var(--border);
 }
 .review-window-options label {
-  font-size: 12px;
+  font-size: 14px;
 }
 .review-window-options p {
   margin: 8px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.5;
 }
 .audio-window-controls {
@@ -680,7 +728,7 @@ audio {
   text-align: left;
   padding: 7px 9px;
   min-width: 0;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.4;
 }
 .audio-window-controls span,
@@ -688,7 +736,7 @@ audio {
   display: block;
 }
 .audio-window-controls small {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
 }
 .audio-window-controls button[aria-pressed="true"],
@@ -701,7 +749,7 @@ audio {
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   background: #f6f8fb;
-  font-size: 12px;
+  font-size: 14px;
 }
 .window-selection-heading {
   display: flex;
@@ -741,18 +789,18 @@ audio {
 }
 .window-parts button,
 .window-playback-actions button {
-  font-size: 12px;
+  font-size: 14px;
   padding: 6px 9px;
 }
 .exchange-heading {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
   padding-bottom: 8px;
 }
 .exchange-heading h4 {
   margin: 0;
   color: #353b42;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 .review-message {
@@ -777,16 +825,16 @@ audio {
   justify-content: flex-start;
 }
 .review-message-heading strong {
-  font-size: 13px;
+  font-size: 15px;
 }
 .review-message-heading button {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
+  font-size: 14px;
   white-space: nowrap;
 }
 .review-status {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   border: 1px solid #ccd1d6;
   padding: 1px 5px;
@@ -802,12 +850,12 @@ audio {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.65;
-  font-size: 14px;
+  font-size: 16px;
 }
 .review-message-footnote {
   margin-top: 10px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .review-final {
@@ -819,7 +867,7 @@ audio {
 }
 .review-final h3 {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
 }
 .review-empty {
   color: var(--muted);
@@ -837,11 +885,11 @@ audio {
   flex-wrap: wrap;
 }
 .review-clock strong {
-  font-size: 15px;
+  font-size: 17px;
 }
 .review-clock span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 .review-player audio {
   margin: 12px 0;
@@ -852,17 +900,17 @@ audio {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 12px;
+  font-size: 14px;
   margin-top: 12px;
 }
 .segment-select select {
   width: auto;
   max-width: 65%;
-  font-size: 12px;
+  font-size: 14px;
   padding: 4px 8px;
 }
 .review-seek-label {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 .review-seek-label input[type="range"] {
@@ -876,7 +924,7 @@ audio {
 .timeline-toolbar {
   padding: 8px 16px;
   border-top: 1px solid #e2e5e8;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
 }
 .timeline-toolbar label {
@@ -887,7 +935,7 @@ audio {
 .timeline-toolbar select {
   width: auto;
   padding: 2px 4px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .review-timeline-scroll {
   overflow-x: auto;
@@ -913,7 +961,7 @@ audio {
 .timeline-ruler > div span {
   position: absolute;
   transform: translateX(-50%);
-  font-size: 10px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
@@ -928,7 +976,7 @@ audio {
   align-items: center;
 }
 .timeline-lane > strong {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   color: #454c54;
   position: sticky;
@@ -960,7 +1008,7 @@ audio {
   color: #3e5360;
 }
 .timeline-recording > span {
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
   padding: 8px 3px;
   display: block;
@@ -979,7 +1027,7 @@ audio {
   z-index: 2;
 }
 .timeline-gap span {
-  font-size: 10px;
+  font-size: 12px;
   color: #73372d;
   padding: 2px;
   white-space: nowrap;
@@ -999,7 +1047,7 @@ audio {
   padding: 0;
   border: 1px solid #6c737b;
   background: #fff;
-  font-size: 11px;
+  font-size: 13px;
   z-index: 3;
   border-radius: 2px;
 }
@@ -1020,7 +1068,7 @@ audio {
   min-width: 2px;
   overflow: hidden;
   border: 1px solid #8c96a1;
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .timeline-phase span {
@@ -1078,7 +1126,7 @@ audio {
   flex-wrap: wrap;
   gap: 6px 14px;
   padding: 8px 16px 0;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
 }
 .timeline-legend span {
@@ -1105,7 +1153,7 @@ audio {
   background: repeating-linear-gradient(135deg, #f2d7d2 0 3px, #fff3f1 3px 6px);
 }
 .timeline-help {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   padding: 12px 16px;
   margin-bottom: 0;
@@ -1115,7 +1163,7 @@ audio {
   padding: 8px 10px;
   background: #f0f4f8;
   border-left: 2px solid var(--blue);
-  font-size: 12px;
+  font-size: 14px;
 }
 .exchange-timings {
   border-top: 1px solid var(--border);
@@ -1123,7 +1171,7 @@ audio {
 }
 .exchange-timings h4 {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: 15px;
 }
 .exchange-timings dl {
   margin: 0;
@@ -1136,7 +1184,7 @@ audio {
   padding: 3px 0;
 }
 .exchange-timings dt {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
 }
 .exchange-timings dd {
@@ -1144,14 +1192,14 @@ audio {
   flex-shrink: 0;
 }
 .exchange-timings button {
-  font-size: 12px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   padding: 0;
 }
 .review-event-details {
   border-top: 1px solid var(--border);
   padding: 12px 16px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .review-event-details summary {
   cursor: pointer;
@@ -1165,7 +1213,7 @@ audio {
 .review-event-table table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 11px;
+  font-size: 13px;
 }
 .review-event-table th,
 .review-event-table td {
@@ -1179,7 +1227,7 @@ audio {
   background: #f6f7f8;
 }
 .review-event-table button {
-  font-size: 11px;
+  font-size: 13px;
   padding: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -1212,7 +1260,7 @@ audio {
     gap: 8px;
   }
   .completion-actions button {
-    font-size: 12px;
+    font-size: 14px;
   }
   .review-message {
     padding: 10px;
@@ -1259,7 +1307,7 @@ audio {
   border-top: 1px solid var(--border);
   padding: 16px 0;
   color: #666;
-  font-size: 12px;
+  font-size: 14px;
 }
 .sr-only {
   position: absolute;
@@ -1278,7 +1326,7 @@ audio {
   }
   .progress {
     gap: 12px 20px;
-    font-size: 13px;
+    font-size: 15px;
   }
   .onboarding {
     margin: 24px 0 40px;
@@ -1315,7 +1363,7 @@ audio {
 }
 .task-summary {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 15px;
   margin: 8px 0 24px;
 }
 .setup-card h2 {
@@ -1348,7 +1396,7 @@ audio {
 }
 .table-help {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
 }
 .travel-reference-section {
   padding: 10px 0;
@@ -1371,7 +1419,7 @@ audio {
 }
 .reference-table-scroll table {
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 14px;
   min-width: 100%;
 }
 .reference-table-scroll caption {
@@ -1415,24 +1463,24 @@ audio {
   margin: 0;
 }
 .transcription-provider {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   margin: 8px 0;
   overflow-wrap: anywhere;
 }
 .transcription-help,
 .transcription-empty {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
   margin: 10px 0;
 }
 .transcription-progress {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   margin: 10px 0;
 }
 .transcription-error {
-  font-size: 12px;
+  font-size: 14px;
   border-left: 2px solid #a46025;
   padding: 8px 10px;
   background: #fff8ed;
@@ -1442,7 +1490,7 @@ audio {
 .transcription-error button {
   display: block;
   margin-top: 8px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .transcript-cues {
   max-height: 300px;
@@ -1450,7 +1498,7 @@ audio {
   overscroll-behavior: contain;
 }
 .transcript-recording-meta {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   padding: 8px 0;
   border-bottom: 1px solid #e0e4e7;
@@ -1471,14 +1519,14 @@ audio {
 .transcript-cue button {
   align-self: start;
   text-align: left;
-  font-size: 12px;
+  font-size: 14px;
   padding: 0;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .transcript-cue button small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
 }
 .transcript-cue p,
 .transcript-untimed p {
@@ -1498,7 +1546,7 @@ audio {
   padding-top: 10px;
   margin-top: 10px;
   border-top: 1px solid #e1e5e8;
-  font-size: 11px;
+  font-size: 13px;
 }
 .transcription-history summary {
   cursor: pointer;
@@ -1515,7 +1563,7 @@ audio {
 }
 .transcription-history small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
 }
 .transcription-history p {
   color: var(--muted);
@@ -1545,12 +1593,12 @@ audio {
   margin-top: 20px;
 }
 .idea-keyword strong {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: bold;
 }
 .word-count {
   margin: -6px 0 14px;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--muted);
 }
 .word-count.warn {
@@ -1563,7 +1611,7 @@ audio {
 .web-searches {
   margin: 4px 0 8px;
   padding-left: 18px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
   overflow-wrap: anywhere;
 }
@@ -1607,7 +1655,7 @@ audio {
 .markdown h3,
 .markdown h4 {
   margin: 14px 0 6px;
-  font-size: 15px;
+  font-size: 17px;
 }
 .markdown a {
   color: var(--blue);
@@ -1637,7 +1685,7 @@ audio {
 }
 .markdown table {
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 15px;
 }
 .markdown th,
 .markdown td {
@@ -1673,7 +1721,7 @@ audio {
   border-bottom: 2px solid transparent;
   background: none;
   padding: 8px 12px;
-  font-size: 14px;
+  font-size: 16px;
   color: var(--muted);
 }
 .travel-data-bar [role="tab"].active {
@@ -1683,12 +1731,12 @@ audio {
 }
 .travel-data-bar button.small {
   padding: 4px 10px;
-  font-size: 12px;
+  font-size: 14px;
   margin-bottom: 4px;
 }
 .travel-group h4 {
   margin: 16px 0 0;
-  font-size: 14px;
+  font-size: 16px;
 }
 .travel-table td.num,
 .travel-table th.num {
@@ -1716,12 +1764,12 @@ audio {
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 0 7px;
-  font-size: 12px;
+  font-size: 14px;
   white-space: nowrap;
 }
 .travel-original {
   margin-top: 16px;
-  font-size: 13px;
+  font-size: 15px;
 }
 .travel-original > summary {
   cursor: pointer;
@@ -1761,4 +1809,145 @@ audio {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+.attraction-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 8px 0;
+}
+.attraction-search input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+}
+.attraction-search span {
+  color: var(--muted);
+}
+.attraction-id {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+.detail-row > td {
+  background: #f7f8f9;
+}
+.attraction-detail dl {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 10px;
+}
+.attraction-detail dl > div {
+  display: grid;
+  grid-template-columns: minmax(80px, max-content) 1fr;
+  gap: 8px;
+}
+.attraction-detail dt {
+  color: var(--muted);
+}
+.attraction-detail dd {
+  margin: 0;
+  white-space: normal;
+}
+.review-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+.review-list p {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  max-width: 72ch;
+}
+.review-list .stars {
+  color: #8a5a00;
+  letter-spacing: 1px;
+}
+/* Attraction rows carry long text (names, reviews); let them wrap instead of widening the table. */
+.attraction-group .reference-table-scroll td {
+  white-space: normal;
+  vertical-align: top;
+}
+.attraction-group .reference-table-scroll td:first-child {
+  min-width: 160px;
+}
+.attraction-group .reference-table-scroll {
+  max-height: 560px;
+}
+
+/* Think-aloud cue above the message box: one per step, flashes when the step changes. */
+.think-aloud-cue {
+  --cue: #245ea6;
+  --cue-bg: #eef4fb;
+  border: 2px solid var(--cue);
+  border-left-width: 6px;
+  background: var(--cue-bg);
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  animation: cue-flash 1.6s ease-out 1;
+}
+.think-aloud-cue.gate {
+  --cue: #b07d00;
+  --cue-bg: #fff6d8;
+}
+.think-aloud-cue.phase-waiting,
+.think-aloud-cue.phase-responding {
+  --cue: #6a3fb5;
+  --cue-bg: #f4effc;
+}
+.think-aloud-cue.recording {
+  border-color: #b02020;
+}
+.think-aloud-cue p {
+  margin: 0 0 6px;
+}
+.cue-step {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cue);
+  text-transform: none;
+}
+.cue-prompt {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.cue-help {
+  color: #333;
+}
+.think-aloud-cue .gate-actions {
+  margin-top: 8px;
+}
+.think-aloud-cue .record-button {
+  font-size: 17px;
+  padding: 8px 16px;
+}
+@keyframes cue-flash {
+  0% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, var(--cue) 45%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .think-aloud-cue {
+    animation: none;
+  }
+}
+.gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cue-phase-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
 }

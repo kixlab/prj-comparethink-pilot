@@ -11,24 +11,83 @@ const enc = new TextEncoder();
 const upstream = async (_, options) => {
   const body = JSON.parse(options.body);
   requests.push(body);
-  const prompt = body.input.at(-1).content;
+  const last = body.input.at(-1);
+  const prompt = body.input.findLast((item) => item.role === "user").content;
   if (prompt.includes("FAIL_HTTP"))
     return new Response("fixture error", { status: 503 });
-  const chunks = prompt.includes("FAIL_STREAM")
-    ? ["Partial response retained."]
-    : prompt.includes("MARKDOWN_REPLY")
-      ? [
-          "Here is **one option**:\n\n- first *point*\n",
-          "- second point ([source](https://example.org/paper))\n\n",
-          '<img src=x onerror="window.__xss=1"> [bad](javascript:alert(1))',
-        ]
-      : body.instructions.includes('"kind":"travelplanner"')
+  // Review lookup tool: LOOK_UP_REVIEWS calls it once; ALWAYS_LOOK_UP keeps calling until the
+  // server forbids further calls (tool_choice "none"), to exercise the round limit.
+  const reviewTool = body.tools?.some(
+    (tool) => tool.name === "get_attraction_reviews",
+  );
+  const wantsLookup =
+    reviewTool &&
+    body.tool_choice !== "none" &&
+    (prompt.includes("ALWAYS_LOOK_UP") ||
+      (prompt.includes("LOOK_UP_REVIEWS") &&
+        last.type !== "function_call_output"));
+  if (wantsLookup)
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          const send = (value) =>
+            controller.enqueue(
+              enc.encode(`data: ${JSON.stringify(value)}\n\n`),
+            );
+          const item = {
+            type: "function_call",
+            id: `fc_${requests.length}`,
+            call_id: `call_${requests.length}`,
+            name: "get_attraction_reviews",
+            arguments: JSON.stringify({ attraction_ids: ["A001", "A999"] }),
+          };
+          send({
+            type: "response.created",
+            response: { id: "fixture-tool-response", model: "fixture-model" },
+          });
+          send({
+            type: "response.output_text.delta",
+            delta: "Checking reviews. ",
+          });
+          send({
+            type: "response.output_item.added",
+            item: { ...item, arguments: "" },
+          });
+          send({ type: "response.output_item.done", item });
+          send({
+            type: "response.completed",
+            response: {
+              id: "fixture-tool-response",
+              usage: { output_tokens: 5 },
+            },
+          });
+          controller.close();
+        },
+      }),
+      { headers: { "Content-Type": "text/event-stream" } },
+    );
+  const lookedUp =
+    last.type === "function_call_output" ? JSON.parse(last.output) : null;
+  const chunks = lookedUp
+    ? [
+        `Reviews of ${lookedUp.results[0]?.name ?? "nothing"}: `,
+        `"${lookedUp.results[0]?.reviews[0]?.text.slice(0, 30) ?? ""}"`,
+      ]
+    : prompt.includes("FAIL_STREAM")
+      ? ["Partial response retained."]
+      : prompt.includes("MARKDOWN_REPLY")
         ? [
-            "I can help prepare ",
-            "a day-by-day itinerary ",
-            "using the supplied travel data.",
+            "Here is **one option**:\n\n- first *point*\n",
+            "- second point ([source](https://example.org/paper))\n\n",
+            '<img src=x onerror="window.__xss=1"> [bad](javascript:alert(1))',
           ]
-        : ["I have checked ", "the task rules ", "and current state."];
+        : body.instructions.includes('"kind":"travelplanner"')
+          ? [
+              "I can help prepare ",
+              "a day-by-day itinerary ",
+              "using the supplied travel data.",
+            ]
+          : ["I have checked ", "the task rules ", "and current state."];
   let timer;
   return new Response(
     new ReadableStream({

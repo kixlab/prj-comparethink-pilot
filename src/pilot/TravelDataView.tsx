@@ -1,6 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useI18n } from "./i18n";
-import type { ReferenceCell, TravelReference } from "../../tasks/types";
+import type {
+  AttractionReview,
+  ReferenceCell,
+  TravelReference,
+} from "../../tasks/types";
 
 // Display-only view of the TravelPlanner reference data. Values are formatted, never changed or
 // filtered; the AI receives the original sections, and every original table stays available below.
@@ -94,10 +98,13 @@ function SortableTable({
   caption,
   columns,
   rows,
+  detail,
 }: {
   caption: string;
   columns: Column[];
   rows: Row[];
+  /** Optional full-width row under a row (e.g. an attraction's reviews). */
+  detail?: (row: Row) => ReactNode;
 }) {
   const { t } = useI18n();
   const [order, setOrder] = useState<{ key: string; dir: 1 | -1 } | null>(null);
@@ -164,15 +171,25 @@ function SortableTable({
           </tr>
         </thead>
         <tbody>
-          {sorted.map((row, i) => (
-            <tr key={i}>
-              {columns.map((c) => (
-                <td key={c.key} className={c.numeric ? "num" : undefined}>
-                  {c.render(row)}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {sorted.map((row, i) => {
+            const extra = detail?.(row);
+            return (
+              <Fragment key={String(row.ID ?? i)}>
+                <tr>
+                  {columns.map((c) => (
+                    <td key={c.key} className={c.numeric ? "num" : undefined}>
+                      {c.render(row)}
+                    </td>
+                  ))}
+                </tr>
+                {extra ? (
+                  <tr className="detail-row">
+                    <td colSpan={columns.length}>{extra}</td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -242,7 +259,8 @@ function TransportTab({ sections }: { sections: Section[] }) {
         });
     else if (typeof data === "string") {
       const g =
-        /duration:\s*([^,]+),\s*distance:\s*([^,]+),\s*cost:\s*([\d.]+)/i.exec(
+        // Distances can contain thousands separators ("1,300 km"), so split on the field names.
+        /duration:\s*(.+?),\s*distance:\s*(.+?),\s*cost:\s*([\d.,]+)/i.exec(
           data,
         );
       route.rows.push(
@@ -253,7 +271,7 @@ function TransportTab({ sections }: { sections: Section[] }) {
               times: null,
               duration: g[1].trim(),
               distance: g[2].trim(),
-              cost: g[3],
+              cost: g[3].replace(/,/g, ""),
             }
           : {
               mode,
@@ -344,10 +362,192 @@ function ListTab({
   );
 }
 
+const stars = (rating: number) =>
+  "★".repeat(Math.round(rating)) + "☆".repeat(5 - Math.round(rating));
+
+/** RealTravel attractions: searchable, sortable, each with its details and original visitor reviews. */
+function AttractionTab({
+  sections,
+  reviews,
+  onView,
+}: {
+  sections: Section[];
+  reviews: Record<string, AttractionReview[]>;
+  onView?: (view: Record<string, unknown>) => void;
+}) {
+  const { t } = useI18n();
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const rows = sections.flatMap((s) => (Array.isArray(s.data) ? s.data : []));
+  const needle = query.trim().toLowerCase();
+  const shown = needle
+    ? rows.filter((r) =>
+        [r.Name, r.Category, r.Description]
+          .map((v) => String(v ?? "").toLowerCase())
+          .some((v) => v.includes(needle)),
+      )
+    : rows;
+  const toggle = (row: Row) => {
+    const id = String(row.ID);
+    const opening = !open.has(id);
+    const next = new Set(open);
+    if (opening) next.add(id);
+    else next.delete(id);
+    setOpen(next);
+    onView?.({
+      view: opening ? "reviews_opened" : "reviews_closed",
+      attraction_id: id,
+      name: row.Name,
+    });
+  };
+  const columns: Column[] = [
+    {
+      key: "name",
+      label: t("Name"),
+      render: (r) => (
+        <>
+          <strong>{String(r.Name ?? "—")}</strong>
+          <span className="attraction-id">{String(r.ID)}</span>
+          <Tags items={tags(r.Category, /\s*,\s*/)} />
+        </>
+      ),
+      sort: (r) => String(r.Name ?? ""),
+    },
+    {
+      key: "rating",
+      label: t("Rating"),
+      numeric: true,
+      render: (r) =>
+        num(r.Rating) == null ? "—" : `★ ${num(r.Rating)!.toFixed(1)}`,
+      sort: (r) => num(r.Rating),
+    },
+    {
+      key: "count",
+      label: t("Google reviews"),
+      numeric: true,
+      render: (r) =>
+        num(r["Google reviews"]) == null
+          ? "—"
+          : num(r["Google reviews"])!.toLocaleString("en-US"),
+      sort: (r) => num(r["Google reviews"]),
+    },
+    {
+      key: "reviews",
+      label: t("Reviews"),
+      render: (r) => {
+        const id = String(r.ID);
+        const count = reviews[id]?.length ?? 0;
+        return count ? (
+          <button
+            type="button"
+            className="secondary small"
+            aria-expanded={open.has(id)}
+            aria-label={t("Reviews of {name} ({count})", {
+              name: String(r.Name),
+              count,
+            })}
+            onClick={() => toggle(r)}
+          >
+            {open.has(id)
+              ? t("Hide reviews")
+              : t("Reviews ({count})", { count })}
+          </button>
+        ) : (
+          "—"
+        );
+      },
+    },
+  ];
+  const detail = (r: Row) => {
+    const id = String(r.ID);
+    if (!open.has(id)) return null;
+    const facts: [string, ReferenceCell][] = [
+      ["Description", r.Description],
+      ["Address", r.Address],
+      ["Hours", r.Hours],
+      ["Price", r.Price],
+      ["Features", r.Features],
+    ];
+    return (
+      <div className="attraction-detail">
+        <dl>
+          {facts
+            .filter(([, v]) => v != null && v !== "")
+            .map(([label, v]) => (
+              <div key={label}>
+                <dt>{t(label)}</dt>
+                <dd>{String(v)}</dd>
+              </div>
+            ))}
+        </dl>
+        <ol
+          className="review-list"
+          aria-label={t("Visitor reviews of {name}", { name: String(r.Name) })}
+        >
+          {(reviews[id] ?? []).map((review, i) => (
+            <li key={i}>
+              <span
+                className="stars"
+                role="img"
+                aria-label={t("{n} out of 5 stars", { n: review.rating })}
+              >
+                {stars(review.rating)}
+              </span>
+              <p lang="en">{review.text}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
+  };
+  const caption = sections.map((s) => t(s.title)).join(", ");
+  return (
+    <section className="travel-group attraction-group">
+      <h4>
+        {caption} ({rows.length})
+      </h4>
+      <p className="table-help">
+        {t(
+          "Real places with visitor reviews from Google Maps (up to 2021). Reviews are shown as written and are not translated.",
+        )}
+      </p>
+      <div className="attraction-search">
+        <input
+          type="search"
+          aria-label={t("Search attractions")}
+          placeholder={t("Search by name, category or description")}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <span aria-live="polite">
+          {t("{shown} of {total} attractions", {
+            shown: shown.length,
+            total: rows.length,
+          })}
+        </span>
+      </div>
+      {shown.length ? (
+        <SortableTable
+          caption={caption}
+          columns={columns}
+          rows={shown}
+          detail={detail}
+        />
+      ) : (
+        <p>{t("No attractions match.")}</p>
+      )}
+    </section>
+  );
+}
+
 export default function TravelDataView({
   reference,
+  reviews,
+  onView,
 }: {
   reference: Record<string, TravelReference>;
+  reviews?: Record<string, AttractionReview[]>;
+  onView?: (view: Record<string, unknown>) => void;
 }) {
   const { t } = useI18n();
   const [tab, setTab] = useState<TabId>("transport");
@@ -487,6 +687,12 @@ export default function TravelDataView({
       <ListTab sections={byTab.stays} columns={stayColumns} />
     ) : tab === "food" ? (
       <ListTab sections={byTab.food} columns={foodColumns} />
+    ) : reviews ? (
+      <AttractionTab
+        sections={byTab.sights}
+        reviews={reviews}
+        onView={onView}
+      />
     ) : (
       <ListTab sections={byTab.sights} columns={sightColumns} />
     );
@@ -509,7 +715,10 @@ export default function TravelDataView({
               aria-selected={tab === id}
               aria-controls="travel-tab-panel"
               className={tab === id ? "active" : undefined}
-              onClick={() => setTab(id)}
+              onClick={() => {
+                if (id !== tab) onView?.({ view: "tab", tab: id });
+                setTab(id);
+              }}
             >
               {label}
             </button>
