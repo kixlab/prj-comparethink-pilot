@@ -40,6 +40,8 @@ ssh <user>@<kixlab-server>
 sudo -n true && echo "sudo OK" || echo "sudo 없음"
 node -v            # 20 이상 필요
 ffmpeg -version    # STT API 모드에서도 필요
+python3 --version  # 샌프란시스코 여행 과제의 관광지 자료 생성에 필요
+curl --version     # 위 자료를 내려받을 때 필요
 ss -ltnp | grep :4173   # 사용할 포트가 비어 있는지
 ```
 
@@ -110,6 +112,8 @@ npm run build
 npm start          # 동작 확인 후 Ctrl+C
 ```
 
+**샌프란시스코 여행 과제의 관광지·리뷰 자료**는 라이선스 문제로 Git에 없어서 서버마다 만들어야 합니다. `npm run build`가 빌드 전에 자동으로 확인해, `tasks/local/realtravel-san-francisco.json`이 없거나 과제와 맞지 않으면 고정된 원본(TravelPlanner, RealTravel)을 내려받아 만듭니다. 이미 맞는 파일이 있으면 바로 넘어갑니다. 다운로드에 실패해도 빌드는 계속되고 경고만 나오며, 그 경우 이 과제만 "사용할 수 없음"으로 표시됩니다. 그때는 `npm run data:realtravel`을 직접 실행해 오류를 확인한 뒤 `pm2 restart comparethink` 하세요. 서버가 인터넷에 나갈 수 없으면 다른 컴퓨터에서 만든 같은 파일을 같은 위치에 복사해도 됩니다.
+
 계속 띄워 두려면 pm2를 씁니다(sudo 불필요).
 
 ```bash
@@ -135,6 +139,7 @@ git pull && npm ci && npm run build && pm2 restart comparethink
 # 서버 안에서
 curl -s localhost:4173/api/config | grep -o '"api_ready":[a-z]*'      # true
 curl -s localhost:4173/api/stt/config | grep -o '"ready":[a-z]*'      # true
+curl -s localhost:4173/api/tasks | grep -c '"unavailable"'               # 0 (모든 과제 사용 가능)
 ```
 
 다른 컴퓨터의 Chrome에서 `https://<도메인>/`을 열고 다음을 확인합니다.

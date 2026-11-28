@@ -34,7 +34,9 @@ export function withLocalAttractions(task: TravelPlannerTask): {
 } {
   const data = task.attraction_data;
   if (!data) return { task };
-  const missing = `The attraction data for this task is not on this server. Generate ${data.file} with: ${data.build}`;
+  // Licensed data is generated on each machine (see README); `build` keeps the exact provenance.
+  const setup = `Run "npm run data:realtravel" in the app folder, then restart the server.`;
+  const missing = `The attraction data for this task (${data.file}) is not on this server. ${setup}`;
   let bytes: Buffer;
   try {
     bytes = readFileSync(resolve(process.cwd(), data.file));
@@ -44,7 +46,7 @@ export function withLocalAttractions(task: TravelPlannerTask): {
   if (createHash("sha256").update(bytes).digest("hex") !== data.sha256)
     return {
       task,
-      unavailable: `${data.file} does not match this task version (SHA-256 differs). Regenerate it with: ${data.build}`,
+      unavailable: `${data.file} does not match this task version (SHA-256 differs). ${setup}`,
     };
   const local = JSON.parse(bytes.toString("utf8"));
   return {

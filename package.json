@@ -4,12 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "bash scripts/fetchRealTravel.sh --if-missing",
     "dev": "vite --host 127.0.0.1",
+    "prebuild": "bash scripts/fetchRealTravel.sh --if-missing",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "start": "vite preview",
     "db:check": "node --env-file=.env.local scripts/checkDb.mjs",
+    "data:realtravel": "bash scripts/fetchRealTravel.sh",
     "typecheck": "tsc --noEmit",
+    "pretest": "bash scripts/fetchRealTravel.sh --if-missing",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "playwright test",
     "format:check": "prettier --check src/pilot server tasks tests src/main.tsx vite.config.ts playwright.config.ts scripts/importPlanbench.mjs README.md"

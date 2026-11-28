@@ -1,7 +1,10 @@
 """Build the San Francisco trip task: a TravelPlanner request with RealTravel attractions and reviews.
 
 Usage:
-  python3 scripts/importRealTravel.py validation.csv validation_ref_info.jsonl TRAVELPLANNER_COMMIT ROW_INDEX PTS_DIR PTS_COMMIT [BUDGET]
+  python3 scripts/importRealTravel.py validation.csv validation_ref_info.jsonl TRAVELPLANNER_COMMIT ROW_INDEX PTS_DIR PTS_COMMIT [BUDGET] [--local-only]
+
+To set up a machine, run `npm run data:realtravel` instead: it downloads the pinned sources and
+calls this script with --local-only.
 
 BUDGET (optional) replaces the request's budget for participants and the AI, so that the trip leaves
 room for personal choices instead of a near-unique cheapest plan. The original request and budget
@@ -218,16 +221,30 @@ def build(csv_path, reference_path, tp_commit, row_index, pts_dir, pts_commit, b
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (7, 8):
+    # --local-only: write only tasks/local/ and check it against the committed task (used by
+    # `npm run data:realtravel` on each machine; the committed task file is left untouched).
+    local_only = "--local-only" in sys.argv
+    args = [a for a in sys.argv[1:] if a != "--local-only"]
+    if len(args) not in (6, 7):
         raise SystemExit(__doc__)
-    csv_path, reference_path, tp_commit, row, pts_dir, pts_commit = sys.argv[1:7]
-    budget = int(sys.argv[7]) if len(sys.argv) == 8 else None
+    csv_path, reference_path, tp_commit, row, pts_dir, pts_commit = args[:6]
+    budget = int(args[6]) if len(args) == 7 else None
     task, local_name, local_bytes = build(csv_path, reference_path, tp_commit, int(row), pts_dir, pts_commit, budget)
     root = Path(__file__).resolve().parent.parent / "tasks"
+    data = task["attraction_data"]
+    if local_only:
+        committed = json.loads((root / f"{task['task_id']}.json").read_text(encoding="utf-8"))
+        if committed["attraction_data"]["sha256"] != data["sha256"]:
+            raise SystemExit(
+                f"The generated attractions do not match tasks/{task['task_id']}.json "
+                f"(SHA-256 {data['sha256']} != {committed['attraction_data']['sha256']}). Nothing was written."
+            )
     (root / "local").mkdir(exist_ok=True)
     (root / "local" / local_name).write_bytes(local_bytes)
-    (root / f"{task['task_id']}.json").write_text(
-        json.dumps(task, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8"
-    )
-    data = task["attraction_data"]
-    print(f"Wrote tasks/{task['task_id']}.json and {data['file']} ({data['attractions']} attractions, {data['reviews']} reviews).")
+    if local_only:
+        print(f"Wrote {data['file']} ({data['attractions']} attractions, {data['reviews']} reviews); it matches the committed task.")
+    else:
+        (root / f"{task['task_id']}.json").write_text(
+            json.dumps(task, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+        )
+        print(f"Wrote tasks/{task['task_id']}.json and {data['file']} ({data['attractions']} attractions, {data['reviews']} reviews).")
